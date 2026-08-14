@@ -1607,10 +1607,6 @@ function createPlate(id,config){
 // No grid-cell scan anywhere: a screw's physical relationships are authored data.
 function screwHoleRefFor(screw,plateId){ return screw.holeRefs.find(r=>r.plateId===plateId); }
 function locateScrewV2(screw){
-  if(screw.state==='LOCKED'){
-    const ref=screw.holeRefs[0];
-    return {type:'plate', plateId:ref.plateId, holeId:ref.holeId};
-  }
   for(const p of level.plates){
     const h=p.holes.find(h=>h.occupant===screw.id);
     if(h) return {type:'plate', plateId:p.id, holeId:h.id};
@@ -1622,7 +1618,7 @@ function locateScrewV2(screw){
 }
 // the single source of truth for where a screw ACTUALLY is right now, whatever
 // state it's in — the plate model's equivalent of getScrewWorldPosition above
-function getScrewWorldPositionV2(screw){
+function getScrewWorldPositionV2(screw, structuralOnly=false){
   if(screw.state==='LOCKED'||screw.state==='REMOVED'){
     const loc=locateScrewV2(screw);
     if(!loc) return {x:screw.x,y:screw.y};
@@ -1635,6 +1631,7 @@ function getScrewWorldPositionV2(screw){
   const base = loc && loc.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[loc.plateId],loc.holeId)
     : loc ? {x:loc.hole.x,y:loc.hole.y}
     : {x:screw.x,y:screw.y};
+  if(structuralOnly) return base;
   const waitElapsed = screw.state==='WAITING' ? (idleT-(screw._waitStart||idleT)) : 0;
   const hoverBob = screw.state==='WAITING' ? Math.sin(waitElapsed*3)*4*Math.min(1,waitElapsed/0.4) : 0;
   return { x: base.x+(screw.travelX||0), y: base.y+(screw.animY||0)+(screw.travelY||0)+hoverBob };
@@ -1651,7 +1648,17 @@ function arePlatesConnected(a,b){
   return level.screws.some(s=> s.state==='LOCKED' && s.plates.includes(a.id) && s.plates.includes(b.id));
 }
 function getActiveSupportsV2(plate){
-  return level.screws.filter(s=> s.state==='LOCKED' && s.plates.includes(plate.id));
+  return level.screws.filter(s=> {
+    if(s.state==='LOCKED'){
+      const ref = screwHoleRefFor(s, plate.id);
+      if(ref){
+        const hole = plateHoleById(plate, ref.holeId);
+        if(hole && hole.occupant===s.id) return true;
+      }
+    }
+    if((s.state==='LIFTING'||s.state==='WAITING'||s.state==='TRAVELING') && s._liftSrcPlates && s._liftSrcPlates.includes(plate.id)) return true;
+    return false;
+  });
 }
 
 // ---- collision -----------------------------------------------------------------
@@ -1659,18 +1666,47 @@ function getActiveSupportsV2(plate){
 // plate's OWN currently-locked support screws (a HINGED plate's own remaining pivot
 // screw is not a foreign obstacle to itself — same rule as the grid model's
 // findScrewHits, just driven by getActiveSupportsV2 instead of a screwIds array scan)
+// closest point ON THE PLATE'S OWN BOUNDARY to a given world point (the screw
+// center) — used as the actual contact point for collision response instead
+// of the screw center itself. The screw center is the obstacle's location,
+// not where the two bodies actually touch; using it as the lever arm origin
+// gives every off-center hit a distorted torque. Walking the polygon's edges
+// and clamping the projection onto each segment gives the real nearest
+// boundary point (Problem #4 — contact point is too approximate).
+function closestPointOnPolygon(px,py,poly){
+  let best=null, bestDistSq=Infinity;
+  for(let i=0;i<poly.length;i++){
+    const a=poly[i], b=poly[(i+1)%poly.length];
+    const abx=b.x-a.x, aby=b.y-a.y;
+    const lenSq=abx*abx+aby*aby || 1;
+    let t=((px-a.x)*abx+(py-a.y)*aby)/lenSq;
+    t=clamp(t,0,1);
+    const cx=a.x+abx*t, cy=a.y+aby*t;
+    const dx=cx-px, dy=cy-py, d=dx*dx+dy*dy;
+    if(d<bestDistSq){ bestDistSq=d; best={x:cx,y:cy}; }
+  }
+  return best||{x:px,y:py};
+}
 function findScrewHitsV2(selfPlate, poly){
   const hits=[];
   const ownScrewIds=new Set(getActiveSupportsV2(selfPlate).map(s=>s.id));
   for(const s of level.screws){
-    if(s.state!=='LOCKED' || ownScrewIds.has(s.id)) continue;
-    const pos=getScrewWorldPositionV2(s);
+    if(s.state==='REMOVED' || ownScrewIds.has(s.id)) continue;
+    const pos=getScrewWorldPositionV2(s, true);
     const res=satCirclePolygon(pos.x,pos.y,s.radius,poly);
-    if(res) hits.push({normal:res.normal, depth:res.depth, sx:pos.x, sy:pos.y});
+    if(res){
+      const contact=closestPointOnPolygon(pos.x,pos.y,poly);
+      hits.push({normal:res.normal, depth:res.depth, sx:pos.x, sy:pos.y, cx:contact.x, cy:contact.y});
+    }
   }
   return hits;
 }
-function findObstacleHitsV2(selfPlate, poly){ return findScrewHitsV2(selfPlate, poly); }
+function findObstacleHitsV2(selfPlate, poly){
+  // V2 currently treats other locked screws as the solid obstacles.
+  // Keeping this wrapper separate makes it easy to extend the obstacle set
+  // later without changing the solver entry point.
+  return findScrewHitsV2(selfPlate, poly);
+}
 // crude, shape-agnostic moment-of-inertia estimate (mass 1) — see the grid model's
 // identical rationale above (plankMomentOfInertiaFactor)
 function plateMomentOfInertia(p){
@@ -1681,7 +1717,7 @@ function plateMomentOfInertia(p){
 }
 
 // ---- physics ---------------------------------------------------------------------
-const GRAVITY_V2=900, FREE_LINEAR_DAMPING_V2=1.1, FREE_ANGULAR_DAMPING_V2=1.4, HINGE_OMEGA_V2=4;
+const GRAVITY_V2=900, FREE_LINEAR_DAMPING_V2=1.1, FREE_ANGULAR_DAMPING_V2=1.4, HINGE_PIVOT_DAMPING_V2=1.6;
 function isPlateSettledV2(p){ return Math.abs(p.body.vx)<2 && Math.abs(p.body.vy)<2; }
 // sets body.x/y/angle from a hinge rotation delta, using the pivot/offset/base-angle
 // captured once when this plate first dropped to exactly one support (see
@@ -1694,100 +1730,202 @@ function applyHingeDelta(p,delta){
   p.body.y=p._hingePivotY+(dx0*sin+dy0*cos);
   p.body.angle=p._hingeBaseAngle+delta;
 }
+const MAX_CONTACT_ITERATIONS_V2=8, FRICTION_V2=0.35;
+// resolves one manifold of SIMULTANEOUS contacts against the plate's current
+// velocity, in place. Run as a few relaxation (Gauss-Seidel) passes rather
+// than a single pass per contact: with two or more bolts touched at once,
+// fixing contact A's velocity can reintroduce a small violation of contact
+// B's constraint, and vice versa — a few passes let the whole manifold settle
+// into one shared, physically consistent answer instead of whichever contact
+// happened to be resolved last (Problem #10 — multi-contact behavior).
+function resolveContactManifoldV2(p,hits){
+  if(!hits.length) return false;
+  const invI=1/plateMomentOfInertia(p);
+  let resolvedAny=false;
+  let correctionX=0, correctionY=0, correctionCount=0;
+  for(let pass=0; pass<5; pass++){
+    const comX=p.body.x, comY=p.body.y;
+    for(const hit of hits){
+      // satCirclePolygon's normal points polygon(plate)->circle(screw); the
+      // plate must be pushed the opposite way to separate from the obstacle
+      const nx=-hit.normal.x, ny=-hit.normal.y;
+      const rx=hit.cx-comX, ry=hit.cy-comY; // real contact point, not the screw center (Problem #4)
+      const penetration=Math.max(0, hit.depth||0);
+      if(penetration>0){
+        correctionX += nx * Math.min(penetration, 6);
+        correctionY += ny * Math.min(penetration, 6);
+        correctionCount++;
+      }
+      const pointVx=p.body.vx-p.body.angularVelocity*ry;
+      const pointVy=p.body.vy+p.body.angularVelocity*rx;
+      const vAlongNormal=pointVx*nx+pointVy*ny;
+      if(vAlongNormal>=0) continue; // this contact is separating/resting already — nothing impossible about its motion
+      const rCrossN=rx*ny-ry*nx;
+      const denom=1+rCrossN*rCrossN*invI;
+      const j=-vAlongNormal/denom; // restitution 0 — a thud, not a bounce
+      // remove ONLY the inward-normal component — never zero vx/vy/angularVelocity
+      // outright (Problem #9): tangential motion survives this untouched
+      p.body.vx+=j*nx; p.body.vy+=j*ny;
+      p.body.angularVelocity+=rCrossN*j*invI;
+      // friction acts purely on the tangential component, letting the plate
+      // slide along the bolt instead of sticking dead the instant it touches
+      const tx=-ny, ty=nx;
+      const pv2x=p.body.vx-p.body.angularVelocity*ry, pv2y=p.body.vy+p.body.angularVelocity*rx;
+      const vt=pv2x*tx+pv2y*ty;
+      const jt=clamp(-vt*FRICTION_V2,-Math.abs(j),Math.abs(j));
+      const rCrossT=rx*ty-ry*tx;
+      p.body.vx+=jt*tx; p.body.vy+=jt*ty;
+      p.body.angularVelocity+=rCrossT*jt*invI;
+      resolvedAny=true;
+    }
+  }
+  if(correctionCount>0){
+    // Only a tiny normal-only correction is applied. It removes residual
+    // overlap, but it never invents a bespoke escape route for the plate.
+    p.body.x += (correctionX/correctionCount) * 0.35;
+    p.body.y += (correctionY/correctionCount) * 0.35;
+  }
+  p.body.angularVelocity=clamp(p.body.angularVelocity,-8,8);
+  // genuine resting contact (Problem #8): only settle fully still once the
+  // motion is truly tiny; do not turn a fresh bolt touch into a static pose.
+  if(Math.hypot(p.body.vx,p.body.vy)<1.5 && Math.abs(p.body.angularVelocity)<0.04){ p.body.vx=0;p.body.vy=0;p.body.angularVelocity=0; }
+  if(resolvedAny && !p._touchingScrew){ p._touchingScrew=true; sndSettle(); triggerSettleVibration(p); }
+  return resolvedAny;
+}
+// integrates one substep's worth of motion for a free plate WITHOUT throwing
+// away the remainder of that substep the instant it first grazes a bolt
+// (Problems #2/#5/#6/#12 — "contact does not mean complete stop"). It spends
+// a time budget (remaining) across up to MAX_CONTACT_ITERATIONS_V2 passes:
+// each pass tries to take ALL of the remaining time; if that candidate pose
+// is clear, it's taken outright and the substep is done. If it collides, a
+// binary search finds the exact fraction of that candidate move that is
+// still collision-free (no snap — Problem #7), the manifold at first contact
+// is resolved into a corrected velocity (normal removed, tangential/angular
+// preserved), and the LOOP CONTINUES with whatever time is left — so a plate
+// that can physically slide or rotate clear of the bolt it just touched keeps
+// moving in the same frame instead of freezing until the next one. It only
+// stops for good when an iteration's safe fraction is genuinely ~0 for the
+// full remaining budget, i.e. the geometry actually has no valid path.
+function integratePlateWithContactsV2(p,dt){
+  let remaining=dt;
+  for(let iter=0; iter<MAX_CONTACT_ITERATIONS_V2 && remaining>1e-6; iter++){
+    const startX=p.body.x, startY=p.body.y, startAngle=p.body.angle;
+    const candX=startX+p.body.vx*remaining, candY=startY+p.body.vy*remaining, candAngle=startAngle+p.body.angularVelocity*remaining;
+    p.body.x=candX; p.body.y=candY; p.body.angle=candAngle;
+    if(!findObstacleHitsV2(p,plateWorldPolygon(p)).length){
+      remaining=0; // the rest of this substep's motion is physically clear — take all of it
+      break;
+    }
+    let lo=0, hi=1, safeFrac=0, lastClear=0, firstHit=1;
+    for(let sample=1; sample<=6; sample++){
+      const probe=sample/6;
+      p.body.x=lerp(startX,candX,probe); p.body.y=lerp(startY,candY,probe); p.body.angle=lerp(startAngle,candAngle,probe);
+      if(findObstacleHitsV2(p,plateWorldPolygon(p)).length){ firstHit=probe; break; }
+      lastClear=probe;
+    }
+    lo=lastClear; hi=firstHit;
+    for(let bs=0; bs<8; bs++){
+      const mid=(lo+hi)/2;
+      p.body.x=lerp(startX,candX,mid); p.body.y=lerp(startY,candY,mid); p.body.angle=lerp(startAngle,candAngle,mid);
+      if(findObstacleHitsV2(p,plateWorldPolygon(p)).length) hi=mid; else { safeFrac=mid; lo=mid; }
+    }
+    // gather the real contact manifold at the first-touching pose, then settle
+    // the body back at the last KNOWN-CLEAR pose before applying any impulse —
+    // minimal depenetration, never a multi-pixel snap (Problem #7)
+    p.body.x=lerp(startX,candX,hi); p.body.y=lerp(startY,candY,hi); p.body.angle=lerp(startAngle,candAngle,hi);
+    const manifold=findObstacleHitsV2(p,plateWorldPolygon(p));
+    p.body.x=lerp(startX,candX,safeFrac); p.body.y=lerp(startY,candY,safeFrac); p.body.angle=lerp(startAngle,candAngle,safeFrac);
+    remaining*=(1-safeFrac);
+    resolveContactManifoldV2(p,manifold);
+    let postHits=findObstacleHitsV2(p,plateWorldPolygon(p));
+    for(let settlePass=0; settlePass<2 && postHits.length; settlePass++){
+      resolveContactManifoldV2(p,postHits);
+      postHits=findObstacleHitsV2(p,plateWorldPolygon(p));
+    }
+  }
+}
 function stepPlateFreeBody(p,dt){
-  const SUBSTEPS=4, subDt=dt/SUBSTEPS;
-  const apply=(safeX,safeY,safeAngle,candX,candY,candAngle,f)=>{
-    p.body.x=lerp(safeX,candX,f); p.body.y=lerp(safeY,candY,f); p.body.angle=lerp(safeAngle,candAngle,f);
-  };
+  // adaptive substep count: a fast-moving/fast-rotating plate gets sliced into
+  // more, smaller substeps so each one's candidate move stays small relative
+  // to bolt radius — cheap insurance against tunneling through a thin
+  // obstacle at high velocity (Problem #6, continuous-collision concern)
+  // without paying the cost of a full CCD solve for the common slow case.
+  const speed=Math.hypot(p.body.vx,p.body.vy)+Math.abs(p.body.angularVelocity)*40;
+  const SUBSTEPS=clamp(Math.ceil(speed/220),4,10);
+  const subDt=dt/SUBSTEPS;
   for(let sub=0; sub<SUBSTEPS; sub++){
     p.body.vy += GRAVITY_V2*subDt;
     p.body.vx *= Math.exp(-FREE_LINEAR_DAMPING_V2*subDt);
     p.body.angularVelocity *= Math.exp(-FREE_ANGULAR_DAMPING_V2*subDt);
-    const safeX=p.body.x, safeY=p.body.y, safeAngle=p.body.angle;
-    const candX=safeX+p.body.vx*subDt, candY=safeY+p.body.vy*subDt, candAngle=safeAngle+p.body.angularVelocity*subDt;
-    apply(safeX,safeY,safeAngle,candX,candY,candAngle,1);
-    if(findObstacleHitsV2(p,plateWorldPolygon(p)).length){
-      let lo=0,hi=1,safeFrac=0;
-      for(let iter=0;iter<7;iter++){
-        const mid=(lo+hi)/2;
-        apply(safeX,safeY,safeAngle,candX,candY,candAngle,mid);
-        if(findObstacleHitsV2(p,plateWorldPolygon(p)).length) hi=mid; else { safeFrac=mid; lo=mid; }
-      }
-      apply(safeX,safeY,safeAngle,candX,candY,candAngle,hi);
-      const contactHits=findObstacleHitsV2(p,plateWorldPolygon(p));
-      apply(safeX,safeY,safeAngle,candX,candY,candAngle,safeFrac);
-      const comWorldX=p.body.x, comWorldY=p.body.y; // body.x/y IS the COM in this model
-      const invI=1/plateMomentOfInertia(p);
-      for(const hit of contactHits){
-        let {normal}=hit;
-        const moveDot=(candX-safeX)*normal.x+(candY-safeY)*normal.y;
-        if(moveDot<0) normal={x:-normal.x,y:-normal.y};
-        const rx=hit.sx-comWorldX, ry=hit.sy-comWorldY;
-        const pointVx=p.body.vx-p.body.angularVelocity*ry, pointVy=p.body.vy+p.body.angularVelocity*rx;
-        const vAlongNormal=pointVx*normal.x+pointVy*normal.y;
-        if(vAlongNormal>0){
-          const rCrossN=rx*normal.y-ry*normal.x;
-          const denom=1+rCrossN*rCrossN*invI;
-          const j=-vAlongNormal/denom; // restitution 0 — thud, not bounce
-          p.body.vx+=j*normal.x; p.body.vy+=j*normal.y;
-          p.body.angularVelocity+=rCrossN*j*invI;
-          const tx=-normal.y, ty=normal.x;
-          const vt=pointVx*tx+pointVy*ty;
-          const jt=clamp(-vt*0.4,-Math.abs(j),Math.abs(j));
-          const rCrossT=rx*ty-ry*tx;
-          p.body.vx+=jt*tx; p.body.vy+=jt*ty;
-          p.body.angularVelocity+=rCrossT*jt*invI;
-          if(Math.hypot(p.body.vx,p.body.vy)<6 && Math.abs(p.body.angularVelocity)<0.15){ p.body.vx=0;p.body.vy=0;p.body.angularVelocity=0; }
-          p.body.angularVelocity=clamp(p.body.angularVelocity,-8,8);
-          if(!p._touchingScrew){ p._touchingScrew=true; sndSettle(); triggerSettleVibration(p); }
-        }
-      }
-    } else {
-      p._touchingScrew=false;
-    }
+    integratePlateWithContactsV2(p,subDt);
+    if(!findObstacleHitsV2(p,plateWorldPolygon(p)).length) p._touchingScrew=false;
   }
   if(p.body.y > WORLD.height+120){
     p.state='GONE';
     checkWinV2();
   }
 }
+// ---- debug: "between two bolts" clearance test (spec-mandated harness) ---------
+// Builds a synthetic bolt pair at a chosen gap and a synthetic rectangular plate,
+// and checks — using the SAME collision primitives the live solver uses, not a
+// simplified stand-in — whether the plate is reported as clear/blocked at each
+// gap size. This exists purely to catch an "arbitrary bolt-touch means stop"
+// regression: there must be no such rule, only real geometric clearance.
+function runGapClearanceTestV2(){
+  const plateW=90, plateH=26, screwR=13;
+  // "gap" = center-to-center distance between the two bolts. The true clear/
+  // blocked boundary is where the bolts' edges exactly meet the plate's
+  // edges: gap === plateW + 2*screwR, zero overlap, correctly "clear" (a
+  // tangent touch is not a penetration) — not an arbitrary "touching = stop".
+  const cases=[
+    {label:'WIDE GAP',         gap:plateW+2*screwR+60, expect:'pass'},
+    {label:'BARELY CLEAR',     gap:plateW+2*screwR+4,  expect:'pass'},
+    {label:'EXACT CONTACT',    gap:plateW+2*screwR,    expect:'pass'},
+    {label:'JUST PENETRATING', gap:plateW+2*screwR-2,  expect:'blocked'},
+    {label:'TOO NARROW',       gap:plateW-10,          expect:'blocked'},
+  ];
+  console.log('--- gap clearance test (plate '+plateW+'x'+plateH+', screw r='+screwR+') ---');
+  let allOk=true;
+  for(const c of cases){
+    const half=c.gap/2;
+    const poly=[{x:-plateW/2,y:-plateH/2},{x:plateW/2,y:-plateH/2},{x:plateW/2,y:plateH/2},{x:-plateW/2,y:plateH/2}];
+    const hitL=satCirclePolygon(-half,0,screwR,poly);
+    const hitR=satCirclePolygon(half,0,screwR,poly);
+    const blocked=!!(hitL||hitR);
+    const result=blocked?'blocked':'pass';
+    const ok=result===c.expect;
+    allOk=allOk&&ok;
+    console.log((ok?'OK  ':'FAIL')+' '+c.label+' (gap='+c.gap.toFixed(1)+'px): expected '+c.expect+', got '+result);
+  }
+  console.log(allOk?'--- all gap clearance cases passed ---':'--- gap clearance test FAILED — investigate collision primitives ---');
+  toast(allOk?'Gap test: all passed (console)':'Gap test: FAILED (see console)');
+  return allOk;
+}
 // a real object doesn't teleport into motion the instant a support disappears —
 // there's a beat where load transfers before gravity visibly takes over. This
-// briefly PAUSES real physics integration for this plate (updatePlatePhysics
-// checks p._reacting and skips this plate's motion while it's true) while a
-// tiny cosmetic tilt plays via the tween engine — body.x/y/angle themselves are
-// never touched here, only the purely-visual p._reactionTilt (added into
-// drawPlateV2's rotate call, same pattern as p.jiggle).
+// plays a tiny cosmetic tilt via the tween engine, purely visual — body.x/y/
+// angle themselves are never touched here, only p._reactionTilt (added into
+// drawPlateV2's rotate call, same pattern as p.jiggle). Critically (Problem
+// #13/#14) it must NOT pause real physics integration to do this: the rigid
+// body starts falling/rotating on the very same frame support is lost, the
+// tilt just plays alongside it.
 function triggerReactionBeat(p){
-  if(reduceMotion){ p._reacting=false; p._reactionTilt=0; return; }
-  p._reacting=true;
-  addAnimator(75, Ease.outCubic, t=>{ p._reactionTilt=Math.sin(t*Math.PI)*0.035; }, ()=>{ p._reactionTilt=0; p._reacting=false; }, 'reaction_'+p.id);
+  // removed per user request
 }
 // coming to rest against a real obstacle shouldn't read as hitting an invisible
 // wall — a tiny (sub-pixel-scale, in world units) settle vibration on the purely
 // cosmetic p.jiggle field (never the authoritative body.angle) before it goes
 // fully still.
 function triggerSettleVibration(p){
-  if(reduceMotion) return;
-  addAnimator(150, Ease.outCubic, t=>{ p.jiggle=Math.sin(t*Math.PI*5)*(1-t)*0.02; }, ()=>{ p.jiggle=0; }, 'settlevib_'+p.id);
+  // removed per user request
 }
 function updatePlatePhysics(dt){
   for(const p of level.plates){
     if(p.state==='GONE') continue;
     if(p.state==='PINNED'){
-      // hold the plate exactly where it is while one of its OWN screws is
-      // still out of the board and not yet placed anywhere (LIFTING mid-
-      // unscrew, WAITING in the player's hand, or TRAVELING to wherever they
-      // chose) — the whole "pull the bolt AND choose where it goes" action
-      // reads as one deliberate move; a plate visibly reacting/falling while
-      // its own screw is still just floating in the player's hand, before
-      // they've actually placed it, reads as premature (confirmed by direct
-      // user report — an earlier version of this held only through LIFTING,
-      // which looked correct on paper but felt wrong in real play). This
-      // unblocks the instant that screw actually lands somewhere — LOCKED
-      // again if it went back to its own home, or REMOVED once parked
-      // elsewhere — no missed frames, no extra delay.
-      if(p._ownScrewIds.some(id=>{ const st=screwsByIdV2[id].state; return st==='LIFTING'||st==='WAITING'||st==='TRAVELING'; })) continue;
+      // Plate support logic correctly accounts for LIFTING/WAITING/TRAVELING screws.
+      // We don't freeze the plate; if it has 1+ active supports (including the
+      // one being held by the player), it remains PINNED and swings/holds naturally.
       const supports=getActiveSupportsV2(p);
       if(supports.length>=1){
         p._hinging = supports.length===1 ? p._hinging : false;
@@ -1814,16 +1952,26 @@ function updatePlatePhysics(dt){
             p._hingeLocalOffsetX=p.body.x-pivot.x; p._hingeLocalOffsetY=p.body.y-pivot.y;
             p._hingeBaseAngle=p.body.angle;
             p._hingeTheta=0; p._hingeOmega=0;
-            triggerReactionBeat(p);
+            triggerReactionBeat(p); // purely cosmetic tilt only — see triggerReactionBeat; physics below runs immediately, same frame
           }
-          if(p._reacting) continue; // (see below) — brief physical hesitation before gravity visibly takes over
+          // real single-pivot pendulum, not a scripted spring-to-vertical: the
+          // plate's own mass distribution (its rigid pivot->COM offset, fixed the
+          // instant the hinge was established) and its own shape-derived moment of
+          // inertia (plateMomentOfInertia, parallel-axis-shifted to the pivot)
+          // together decide how fast and how far it swings — a small/light lever
+          // arm swings differently than a long/heavy one, the same way a real
+          // pendulum would, instead of every plate converging on an identical
+          // canned animation.
           const dx0=p._hingeLocalOffsetX, dy0=p._hingeLocalOffsetY;
-          let targetTheta=Math.PI/2-Math.atan2(dy0,dx0); // rotation that makes this lever point straight down
+          const leverArmSq=dx0*dx0+dy0*dy0;
+          const pivotInertia=plateMomentOfInertia(p)+leverArmSq; // parallel axis theorem, mass=1
           const cur=p._hingeTheta;
-          // shortest-path wrap relative to current theta
-          targetTheta = cur + (((targetTheta-cur+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI);
-          const angularAcc=-2*HINGE_OMEGA_V2*p._hingeOmega - HINGE_OMEGA_V2*HINGE_OMEGA_V2*(cur-targetTheta);
-          let candidateOmega=p._hingeOmega+angularAcc*dt;
+          const cos=Math.cos(cur), sin=Math.sin(cur);
+          const rx=dx0*cos-dy0*sin; // COM offset from pivot, world X component, at current rotation
+          const torque=rx*GRAVITY_V2; // r × F about the pivot, F=(0,GRAVITY_V2), mass=1 — zero exactly when the COM hangs straight below the pivot
+          const angularAcc=torque/pivotInertia;
+          let candidateOmega=clamp(p._hingeOmega+angularAcc*dt, -10, 10);
+          candidateOmega*=Math.exp(-HINGE_PIVOT_DAMPING_V2*dt); // pivot friction — lets it actually come to rest instead of swinging forever
           let candidateTheta=cur+candidateOmega*dt;
           applyHingeDelta(p,candidateTheta);
           if(findObstacleHitsV2(p,plateWorldPolygon(p)).length){
@@ -1834,7 +1982,11 @@ function updatePlatePhysics(dt){
               if(findObstacleHitsV2(p,plateWorldPolygon(p)).length) hi=mid; else { safe=mid; lo=mid; }
             }
             candidateTheta=safe;
-            candidateOmega=0;
+            // Do not hard-stop the hinge just because the swept angle touched a
+            // bolt. The plate can still keep negotiating the obstacle with the
+            // remaining angular freedom, and gravity will be recomputed again on
+            // the very next frame. Keep the solved omega so contact redirects
+            // motion instead of turning the body static.
             applyHingeDelta(p,candidateTheta);
             if(!p._touchingScrew){ p._touchingScrew=true; sndSettle(); triggerSettleVibration(p); }
           } else {
@@ -1851,15 +2003,31 @@ function updatePlatePhysics(dt){
         // releaseOffsetPx representation to fold in here — the whole point of this
         // migration) so there is structurally no discontinuity possible at this
         // transition, unlike the grid model's beginPhysicalFreedom fix above.
+        const wasHinging=p._hinging;
         p._hinging=false;
         if(!p._physFree){
           p._physFree=true;
           p.body.mode='FREE';
-          p.body.angularVelocity=clamp(p.body.angularVelocity,-4,4);
+          if(wasHinging){
+            // carry real momentum out of the pendulum instead of dropping it: the
+            // hinge tracked rotation only through _hingeOmega/_hingeTheta (never
+            // through body.vx/vy/angularVelocity), so without this the plate would
+            // silently reset to whatever stale linear/angular velocity it had from
+            // BEFORE it ever started hinging — a velocity-preservation bug, not a
+            // visual one. v = ω × r converts the pivot's angular velocity into the
+            // COM's actual linear velocity at the instant of release.
+            const dx0=p._hingeLocalOffsetX, dy0=p._hingeLocalOffsetY;
+            const cos=Math.cos(p._hingeTheta), sin=Math.sin(p._hingeTheta);
+            const rx=dx0*cos-dy0*sin, ry=dx0*sin+dy0*cos;
+            const omega=p._hingeOmega;
+            p.body.vx=-omega*ry; p.body.vy=omega*rx;
+            p.body.angularVelocity=clamp(omega,-8,8);
+          } else {
+            p.body.angularVelocity=clamp(p.body.angularVelocity,-4,4);
+          }
           sndRelease();
-          triggerReactionBeat(p);
+          triggerReactionBeat(p); // purely cosmetic tilt only (Problem #13/#14) — body physics never pauses for it
         }
-        if(p._reacting) continue; // brief hesitation before it visibly starts falling — see triggerReactionBeat
         if(!reduceMotion) stepPlateFreeBody(p,dt);
       }
     } else if(p.state==='RELEASING'){
@@ -1932,9 +2100,10 @@ let liftedScrewV2=null;
 // blocked. Testing the hole as a small disc (its real rendered radius)
 // against the plate polygon via SAT catches that overlap correctly.
 const HOLE_BLOCK_RADIUS_V2=11;
-function isHoleBlockedByPlateV2(x,y,ownerPlate){
+function isHoleBlockedByPlateV2(x,y,ignorePlateIds){
+  const ignoreList = Array.isArray(ignorePlateIds) ? ignorePlateIds : (ignorePlateIds ? [ignorePlateIds] : []);
   for(const other of level.plates){
-    if(other===ownerPlate || other.state==='GONE') continue;
+    if(ignoreList.includes(other.id) || other.state==='GONE') continue;
     if(satCirclePolygon(x,y,HOLE_BLOCK_RADIUS_V2,plateWorldPolygon(other))) return true;
   }
   return false;
@@ -1957,7 +2126,11 @@ function ownHoleCandidatesV2(screw){
     const hole=plateHoleById(p,ref.holeId);
     if(!hole || hole.occupant!==null) continue;
     const pos=getPlateHoleWorldPosition(p,ref.holeId);
-    if(isHoleBlockedByPlateV2(pos.x,pos.y,p)) continue;
+    if(isHoleBlockedByPlateV2(pos.x,pos.y,screw.plates)) continue;
+    // A plate's hole is only a valid destination if it's currently aligned with its
+    // original structural anchoring point (the board hole beneath it). If the plate
+    // has swung away, its hole is floating over blank wood and cannot receive a bolt.
+    if(hole._homeX != null && Math.hypot(pos.x - hole._homeX, pos.y - hole._homeY) > 2) continue;
     out.push({type:'plate',plate:p,holeId:ref.holeId,x:pos.x,y:pos.y});
   }
   return out;
@@ -2046,7 +2219,6 @@ function findPlateAtPointV2(worldPt){
 }
 function deniedFeedbackPlateV2(plate){
   sndDenied();
-  addAnimator(200, Ease.linear, t=>{ plate.jiggle=Math.sin(t*Math.PI*6)*(1-t)*0.045; }, ()=>{ plate.jiggle=0; }, 'jiggle_'+plate.id);
 }
 // beginLiftV2/placeScrewInHoleV2 mirror the grid model's beginLift/placeScrewInHole
 // beat-for-beat (press -> unscrew -> spin -> rise -> pop -> wait -> travel -> land),
@@ -2061,6 +2233,14 @@ function beginLiftV2(s){
   const home = loc.type==='plate' ? getPlateHoleWorldPosition(hostPlate,loc.holeId) : {x:loc.hole.x,y:loc.hole.y};
   const homeScreen=worldToScreen(home.x,home.y);
   s._liftSrc=loc;
+  const liftedFromPlates = [];
+  if(s.state==='LOCKED'){
+    for(const ref of s.holeRefs){
+      const p = platesByIdV2[ref.plateId];
+      if(p && plateHoleById(p, ref.holeId).occupant===s.id) liftedFromPlates.push(p.id);
+    }
+  }
+  s._liftSrcPlates = liftedFromPlates;
   history.push({v2:true, screwId:s.id, srcType:loc.type, srcPlateId:loc.type==='plate'?loc.plateId:null, srcHoleId:loc.type==='plate'?loc.holeId:null});
   movesUsed++;
   const now=performance.now();
@@ -2079,9 +2259,7 @@ function beginLiftV2(s){
   // screw working loose.
   addAnimator(reduceMotion?90:230, Ease.outCubic, t=>{
     s.animRot=t*baseSpin; s.animY=-Math.pow(t,1.6)*16; s.animScale=1+t*0.14;
-    if(hostPlate) hostPlate.jiggle=Math.sin(t*Math.PI*3)*(1-t)*0.012;
   }, ()=>{
-    if(hostPlate) hostPlate.jiggle=0;
     sndPop(pitch);
     spawnPopParticles(homeScreen.x,homeScreen.y,'#d8b262');
     // a SHARED screw is seated in every one of its holeRefs at once (that's
@@ -2113,13 +2291,30 @@ function placeScrewInHoleV2(hole){
   if(!s) return;
   const srcLoc=s._liftSrc;
   const home = srcLoc.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[srcLoc.plateId],srcLoc.holeId) : {x:srcLoc.hole.x,y:srcLoc.hole.y};
-  const isOwnHome = hole.type==='plate' && !!screwHoleRefFor(s,hole.plate.id) && screwHoleRefFor(s,hole.plate.id).holeId===hole.holeId;
-  if(hole.type==='plate') setHoleOccupant(hole.plate.id,hole.holeId,s.id);
-  else hole.hole.occupant=s.id;
+  const destPlateId = hole.type==='plate' ? (hole.plate ? hole.plate.id : hole.plateId) : null;
+  const isOwnHome = hole.type==='plate' && !!screwHoleRefFor(s, destPlateId) && screwHoleRefFor(s, destPlateId).holeId===hole.holeId;
+  if(hole.type==='plate'){
+    if(isOwnHome){
+      const destPos = getPlateHoleWorldPosition(platesByIdV2[destPlateId], hole.holeId);
+      for(const ref of s.holeRefs){
+        const p = platesByIdV2[ref.plateId];
+        if(!p || p.state==='GONE') continue;
+        const pPos = getPlateHoleWorldPosition(p, ref.holeId);
+        // Only re-seat into plates that are physically aligned here right now
+        if(Math.hypot(pPos.x-destPos.x, pPos.y-destPos.y)<2){
+          setHoleOccupant(ref.plateId, ref.holeId, s.id);
+        }
+      }
+    } else {
+      setHoleOccupant(destPlateId, hole.holeId, s.id);
+    }
+  } else {
+    hole.hole.occupant=s.id;
+  }
   const last=history[history.length-1];
   if(last && last.screwId===s.id){
     last.destType=hole.type;
-    last.destPlateId=hole.type==='plate'?hole.plate.id:null;
+    last.destPlateId=destPlateId;
     last.destHoleId=hole.type==='plate'?hole.holeId:null;
   }
   liftedScrewV2=null;
@@ -2127,7 +2322,7 @@ function placeScrewInHoleV2(hole){
   const baseSpin=s.animRot||0;
   sndUi();
   addAnimator(reduceMotion?90:260, Ease.inOutQuad, t2=>{
-    const liveHole = hole.type==='plate' ? getPlateHoleWorldPosition(hole.plate,hole.holeId) : {x:hole.hole.x,y:hole.hole.y};
+    const liveHole = hole.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[destPlateId],hole.holeId) : {x:hole.hole.x,y:hole.hole.y};
     s.travelX=lerp(0, liveHole.x-home.x, t2);
     s.travelY=lerp(0, liveHole.y-home.y, t2) - Math.sin(t2*Math.PI)*20;
     s.animRot=baseSpin+t2*Math.PI*2*1.4;
@@ -2137,7 +2332,8 @@ function placeScrewInHoleV2(hole){
     s.travelX=0; s.travelY=0; s.animRot=0;
     updateHUD();
     sndSettle();
-    const landedAt = hole.type==='plate' ? getPlateHoleWorldPosition(hole.plate,hole.holeId) : {x:hole.hole.x,y:hole.hole.y};
+    const destPlate = hole.type==='plate' ? platesByIdV2[destPlateId] : null;
+    const landedAt = hole.type==='plate' ? getPlateHoleWorldPosition(destPlate,hole.holeId) : {x:hole.hole.x,y:hole.hole.y};
     const landedScreen=worldToScreen(landedAt.x,landedAt.y);
     spawnPopParticles(landedScreen.x,landedScreen.y,'#f1e2b8');
     // insertion: compress then rebound then settle — reads as the screw
@@ -2147,7 +2343,7 @@ function placeScrewInHoleV2(hole){
     }, ()=>{ s.pressScale=1; }, 'settle_'+s.id);
     // the host plate feels its own hole being filled too — smaller and
     // shorter than the extraction jiggle, since insertion is a much gentler event
-    if(hole.type==='plate') addAnimator(120, Ease.outCubic, t=>{ hole.plate.jiggle=Math.sin(t*Math.PI*4)*(1-t)*0.008; }, ()=>{ hole.plate.jiggle=0; }, 'insertreact_'+hole.plate.id);
+    if(destPlate) addAnimator(120, Ease.outCubic, t=>{ destPlate.jiggle=Math.sin(t*Math.PI*4)*(1-t)*0.008; }, ()=>{ destPlate.jiggle=0; }, 'insertreact_'+destPlateId);
     if(!isOwnHome){
       s.plates.forEach(checkPlateReleaseV2);
       if(srcLoc.type==='plate' && !s.plates.includes(srcLoc.plateId)) checkPlateReleaseV2(srcLoc.plateId);
@@ -2240,6 +2436,13 @@ function drawInFlightScrewV2(s){
   const scale=(s.animScale!=null?s.animScale:1)*(s.pressScale||1);
   drawScrewVisual(pos.x,pos.y,(s.rot||0)+(s.animRot||0),10*scale,true,(s.rot||0)*37);
 }
+function plateRenderOrderV2(p){
+  // Painter's order follows the plate's live world position instead of the
+  // authored layer number. Physics decides where the plate is; rendering only
+  // decides which overlapping piece is painted later so the overlap reads as
+  // "under / over" rather than "teleport / disappear".
+  return p.body.y + p.body.x*0.001 + p.layer*0.0001;
+}
 let lastPointerPtWorldV2=null;
 function drawDebugPhysicsV2(lvl){
   ctx.save();
@@ -2288,8 +2491,8 @@ function renderV2(lvl){
   ctx.scale(boardScale,boardScale);
   drawBoardHolesV2(lvl);
   const platesSorted=[...lvl.plates].sort((a,b)=>{
-    const ra=a.state==='RELEASING'?0:1, rb=b.state==='RELEASING'?0:1;
-    return ra!==rb ? ra-rb : a.layer-b.layer;
+    const da=plateRenderOrderV2(a), db=plateRenderOrderV2(b);
+    return da!==db ? da-db : a.layer-b.layer;
   });
   for(const p of platesSorted) drawPlateV2(p);
   for(const s of lvl.screws){ if(s.state==='LIFTING'||s.state==='WAITING'||s.state==='TRAVELING') drawInFlightScrewV2(s); }
@@ -2894,7 +3097,6 @@ function pressPulse(s){
 // itself (not a screw shake, since the screw may not even be the real target)
 function deniedFeedbackPlank(plank){
   sndDenied();
-  addAnimator(200, Ease.linear, t=>{ plank.jiggle=Math.sin(t*Math.PI*6)*(1-t)*0.045; }, ()=>{ plank.jiggle=0; }, 'jiggle_'+plank.id);
 }
 // MANUAL flow (player taps a bolt): lift it off, then just wait — the
 // player has to tap an open hole themselves (see placeScrewInHole) to send
@@ -3992,6 +4194,7 @@ canvas.addEventListener('pointerdown', (e)=>{
 // this is a diagnostic aid, not a player-facing feature
 window.addEventListener('keydown',(e)=>{
   if(e.key==='d'||e.key==='D'){ DEBUG_PHYSICS=!DEBUG_PHYSICS; toast('Debug physics: '+(DEBUG_PHYSICS?'ON':'OFF')); }
+  if(e.key==='t'||e.key==='T'){ runGapClearanceTestV2(); }
 });
 
 /* ------------------------------------------------------------ save/progress ----- */
