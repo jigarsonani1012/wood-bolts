@@ -1,0 +1,2462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Screw Sort</title>
+<style>
+:root{
+  --bg-0:#15181b;
+  --bg-1:#1d2226;
+  --steel-1:#2a3036;
+  --steel-2:#363d44;
+  --steel-3:#454e56;
+  --brass:#d9a441;
+  --brass-dim:#8a6a2c;
+  --ink-0:#eef1f3;
+  --ink-1:#aab4bc;
+  --ink-2:#6c7680;
+  --danger:#e0503a;
+  --good:#5ec98d;
+  --radius-panel:14px;
+  --font-ui: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Courier New', ui-monospace, monospace;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:
+    radial-gradient(ellipse at 50% -10%, #232a30 0%, var(--bg-0) 55%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 6px);
+  color:var(--ink-0);
+  font-family:var(--font-ui);
+  overflow:hidden;
+  height:100vh;
+  height:100dvh;
+  width:100vw;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+#app{
+  position:relative;
+  width:min(480px, 100vw);
+  height:100vh;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  /* no background/box-shadow here on purpose — the app used to carry its
+     own gradient + shadow, which read as a separate floating "phone card"
+     sitting on top of the page background on wider viewports. It now just
+     sits directly on the body's background so there's no visible box/edge,
+     while keeping the same mobile-portrait sizing (not stretching wider). */
+}
+
+/* ---------- generic screen ---------- */
+.screen{
+  position:absolute; inset:0;
+  display:flex; flex-direction:column;
+  opacity:1; transition:opacity .25s ease;
+  padding:0;
+}
+.screen.hidden{opacity:0; pointer-events:none;}
+/* #hud is position:fixed (see above) and out of normal flow, so the game
+   screen needs matching top padding or its content would sit underneath
+   the header bar instead of below it. */
+#screen-game{ padding-top:calc(60px + env(safe-area-inset-top)); }
+
+/* ---------- HEADER / HUD ---------- */
+#hud{
+  /* fixed (not just a width:100vw breakout) because #app has
+     overflow:hidden — a breakout via negative margin still gets visually
+     clipped by that ancestor even though its own layout box is correct.
+     position:fixed escapes that clipping entirely (nothing in the
+     ancestor chain sets transform/filter, so it isn't trapped), and puts
+     the bar at the true viewport edges regardless of the ~480px centered
+     content column below it. */
+  position:fixed; top:0; left:0; right:0; z-index:50;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 20px 8px;
+}
+.hud-btn{
+  width:38px; height:38px; border-radius:10px;
+  background:var(--steel-1); border:1px solid var(--steel-3);
+  color:var(--ink-1); display:flex; align-items:center; justify-content:center;
+  font-size:16px; cursor:pointer;
+}
+.hud-btn:active{transform:scale(0.92);}
+#hud-title{
+  font-family:var(--font-mono);
+  letter-spacing:2px;
+  font-size:12px;
+  color:var(--ink-2);
+  text-align:center;
+}
+#hud-level-num{color:var(--brass); font-size:15px; font-weight:700; letter-spacing:1px;}
+#hud-moves{font-size:11px; color:var(--ink-2);}
+
+/* ---------- container row ---------- */
+#containers-row{
+  display:flex; gap:10px; justify-content:center; align-items:center;
+  padding:6px 16px 10px;
+  flex-shrink:0;
+}
+.container-slot{
+  position:relative;
+  flex:1 1 0; min-width:0; max-width:144px; height:44px;
+  background:linear-gradient(180deg, var(--steel-2), var(--steel-1));
+  border:2px solid var(--cc, var(--steel-3));
+  border-radius:22px;
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  padding:5px 8px;
+  box-shadow: inset 0 2px 4px rgba(255,255,255,0.05), inset 0 -6px 10px rgba(0,0,0,0.35);
+  overflow:hidden;
+}
+/* a container only ever goes null once its color's queue is fully spent
+   for the rest of the level (rtFillContainers immediately refills it from
+   the queue otherwise, so a null slot never survives to a render unless
+   there's truly nothing left to bring in) — it's done for good, not
+   between fills. Collapsing it out of the row (instead of leaving a dead
+   grey placeholder sitting there) lets the remaining active containers'
+   flex:1 actually grow to occupy that freed width, same idea as the
+   panel just being removed rather than shown "empty" forever. Kept as a
+   real (if invisible) DOM node rather than not rendering it at all, since
+   other code indexes into #containers-row's children by container index
+   (containerSlotTarget, exitContainerUp) and that alignment needs to
+   hold even for a slot that's now permanently gone. */
+.container-slot.empty{ display:none; }
+.container-slot .c-dots{display:flex; gap:6px;}
+/* each slot is a real bolt icon (metallic gradient body + a proper
+   Phillips-cross slot), not a flat color dot with a decorative circle
+   off to the side — matches how the reference game actually renders a
+   sorted screw, rather than a plain "this container is X color" light. */
+.container-slot .c-dot{
+  width:22px; height:22px; border-radius:50%; flex-shrink:0; position:relative;
+  background:rgba(0,0,0,0.35);
+  border:1.5px solid rgba(255,255,255,0.15);
+}
+.container-slot .c-dot.filled{
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.4) 0%, rgba(255,255,255,.08) 35%, rgba(0,0,0,.18) 100%),
+    var(--cc);
+  border-color:var(--cc);
+  box-shadow:0 0 8px var(--cc), inset 0 0 0 1.5px rgba(255,255,255,.3), inset 0 2px 2px rgba(255,255,255,.25), inset 0 -3px 4px rgba(0,0,0,.4);
+}
+/* a real screw head has a slot CUT INTO the metal, not two flat bars
+   painted on top — the inset shadow gives the groove actual depth, the
+   thin highlight along one edge is light catching the far wall of the
+   cut, and the faint outer line is the raised metal lip right at the
+   groove's rim. Applied identically everywhere a bolt renders (board
+   screws, container dots, the flying ghost, spare holes) for consistency. */
+.container-slot .c-dot.filled::before, .container-slot .c-dot.filled::after{
+  content:''; position:absolute; background:rgba(0,0,0,.72); border-radius:1px;
+  box-shadow:inset 0 1px 1px rgba(0,0,0,.7), inset 0 -1px 0 rgba(255,255,255,.1), 0 0.5px 0 rgba(255,255,255,.12);
+}
+.container-slot .c-dot.filled::before{ left:26%; right:26%; top:44%; height:12%; }
+.container-slot .c-dot.filled::after{ top:26%; bottom:26%; left:44%; width:12%; }
+.container-slot .c-dot.pop{ animation:dotPop .38s cubic-bezier(.2,1.6,.4,1); }
+@keyframes dotPop{
+  0%{transform:scale(0.2); opacity:.4;}
+  55%{transform:scale(1.4);}
+  100%{transform:scale(1);}
+}
+.container-slot.pulse{animation:slotPulse .45s ease;}
+@keyframes slotPulse{
+  0%{transform:scale(1);}
+  40%{transform:scale(1.05); box-shadow:0 0 18px 2px var(--cc);}
+  100%{transform:scale(1);}
+}
+/* completion reel: the finished container exits straight UP and off,
+   then — only after it's fully gone, not simultaneously — the next one
+   (or the empty/inactive state) slides UP into that same spot from
+   below. Also used once at level load, when the whole row drops DOWN
+   into place from above. Matches the reference's actual transition
+   instead of the "lid packs it away" idea tried earlier. */
+/* the moment it actually completes gets its own beat — a bright glow pop
+   plus a small spark burst (see Render.burstSparks) — BEFORE the slide-up
+   starts, so "done!" reads as a distinct celebratory hit rather than the
+   container just sliding away the instant the last dot fills. */
+.container-slot.celebrate{ animation:containerCelebrate .2s ease; }
+@keyframes containerCelebrate{
+  0%{ transform:scale(1); box-shadow:0 0 0 0 var(--cc), inset 0 2px 4px rgba(255,255,255,.05), inset 0 -6px 10px rgba(0,0,0,.35); }
+  45%{ transform:scale(1.14); box-shadow:0 0 24px 7px var(--cc), inset 0 2px 4px rgba(255,255,255,.05), inset 0 -6px 10px rgba(0,0,0,.35); }
+  100%{ transform:scale(1); box-shadow:0 0 0 0 transparent, inset 0 2px 4px rgba(255,255,255,.05), inset 0 -6px 10px rgba(0,0,0,.35); }
+}
+.container-slot.exit-up{ animation:containerExitUp .32s cubic-bezier(.4,0,.7,1) forwards; }
+@keyframes containerExitUp{
+  0%{ transform:translateY(0) scale(1,1); opacity:1; }
+  28%{ transform:translateY(-7px) scale(1.06,0.9); opacity:1; }
+  100%{ transform:translateY(-64px) scale(0.72,0.72); opacity:0; }
+}
+.spark{
+  position:fixed; width:6px; height:6px; border-radius:50%; pointer-events:none; z-index:60;
+  background:radial-gradient(circle, #fff, var(--sc));
+  box-shadow:0 0 6px var(--sc);
+}
+.container-slot.enter-up{ animation:containerEnterUp .38s cubic-bezier(.2,1.2,.3,1); }
+@keyframes containerEnterUp{
+  0%{ transform:translateY(48px); opacity:0; }
+  62%{ transform:translateY(-5px); opacity:1; }
+  100%{ transform:translateY(0); opacity:1; }
+}
+.container-slot.enter-down{ animation:containerEnterDown .42s cubic-bezier(.2,1,.3,1) backwards; }
+@keyframes containerEnterDown{
+  0%{ transform:translateY(-60px); opacity:0; }
+  65%{ transform:translateY(6px); opacity:1; }
+  100%{ transform:translateY(0); opacity:1; }
+}
+
+/* ---------- board ---------- */
+#board-wrap{
+  flex:1;
+  position:relative;
+  margin:0 10px;
+  /* NOT overflow:hidden — a falling plate needs to travel well past this
+     box (down through the tools row and off the bottom of the screen);
+     clipping here cut it off mid-shape at this container's own edge
+     instead of letting it actually fall away. body/#app still clip at
+     the true screen edges, so nothing escapes into a scrollbar. */
+  /* no background/border here on purpose, same reasoning as #app — this
+     used to read as its own boxed panel sitting on the page; now the
+     plates just sit directly on the shared background. */
+}
+#board{
+  position:absolute; inset:0;
+}
+.region{
+  position:absolute;
+  display:flex; align-items:center; justify-content:center;
+  /* a bare <div> with no visible content still captures pointer events
+     across its ENTIRE box by default — harmless while .panel filled
+     that box exactly, but once a panel can be ROTATED (or is just
+     smaller than its region), the region's own unrotated box has real
+     "dead zone" corners its content never visually reaches. Those dead
+     corners were still eating clicks meant for whatever sits underneath
+     — confirmed live: a small rotated accent plate silently blocked
+     clicks on both crossing bars beneath it, well outside its own
+     visible silhouette. Only .panel (below, pointer-events:auto) should
+     ever actually capture a click; this also fully replaces the old
+     "clear pointer-events once the region empties out" JS toggle in
+     Render.updatePanelDom — an empty region now never captures clicks
+     in the first place, so nothing needs to flip it off after the fact. */
+  pointer-events:none;
+}
+.panel{
+  pointer-events:auto;
+  /* fills its region box fully (like a plate genuinely filling its
+     slot) — width is never shrunk to "correct" a shape, because the
+     region box itself is now pre-corrected for the board's real aspect
+     ratio at render time (see Render.full()'s hCorrection). An earlier
+     version instead gave THIS element its own fixed aspect-ratio and
+     let it shrink to fit — that fixed the elongation, but on any region
+     where height ended up the binding constraint, the panel shrank
+     narrower than its region and left visible empty gaps on the left/
+     right, reading as an even worse "cut off, not using the full
+     width" than the original bug. Correcting the region's own box
+     instead means width is always 100% used, exactly as each
+     CLUSTER_TEMPLATE entry intends. */
+  position:absolute; inset:6%;
+  display:flex; align-items:center; justify-content:center;
+  gap:6%;
+  /* a real `border` is a rectangular ring that only follows border-radius
+     shapes correctly (rect/round/bar/circle) — on the clip-path polygon
+     shapes (diamond/hex/star/pentagon) the rectangular border box gets
+     unevenly chopped by the polygon clip, so it shows on some edges and
+     vanishes on others instead of tracing the actual silhouette. Tried
+     an SVG feMorphology dilate/erode filter instead (a filter effect runs
+     as a post-process on the element's own flattened output, so it
+     shouldn't need an opaque backing at all) — but Chromium computes the
+     filter's SourceAlpha from the shape BEFORE clip-path is applied and
+     clips the filtered result afterward, so any polygon-shaped ring
+     produced this way gets entirely clipped away; confirmed empirically
+     (rect/circle got a ring, the clip-path hex got nothing at all). Back
+     to the double-layer trick — fill THIS element translucent white, then
+     inset .panel-face by the border width so both share the exact same
+     clip-path and the visible band between them traces the true outline
+     on every shape alike. Kept the white at partial (not full) opacity
+     and dropped .panel-face's backdrop-filter (see below) specifically so
+     this backing layer doesn't wash the glass blend out to a flat pastel
+     — a soft translucent edge highlight reads as glass anyway, more so
+     than a hard opaque stroke would. */
+  /* was rgba(255,255,255,0.55) — that's most of the way to opaque white,
+     so the "border band" between this and .panel-face (inset 2.5px in)
+     read as a thick painted ring rather than a thin glass edge, and it
+     was bright/opaque enough to mute how much of whatever's underneath
+     (the board, or a lower panel at an overlap) could show through.
+     Dropped hard so the outline stays just barely visible — enough to
+     trace the silhouette — while everything behind it reads clearly. */
+  background:rgba(255,255,255,0.22);
+  /* transform is driven directly every frame by updatePanelSag/
+     updatePanelPhysics (real gravity + a continuously-recomputed sag
+     toward whichever screws are still holding it) — a CSS transition
+     would fight those per-frame writes. opacity keeps its own transition
+     for the unrelated hidden-under fade. */
+  transition:opacity .38s ease;
+  /* a straight-edged plate (rect/bar) sitting on top of a curved one
+     (oval/circle) real-DOM-occludes it exactly at that straight edge —
+     correct occlusion, but with only a DIRECTIONAL shadow (offset down)
+     there's no depth cue on the left/right/top of the overlap, so the
+     covered plate's own rounded silhouette just stops dead at a flat
+     line, reading as a clipping bug instead of "this plate is genuinely
+     sitting on top of that one." Adding a second, near-zero-offset
+     ambient shadow all the way around EVERY plate's silhouette means any
+     overlap edge — whichever side it happens to fall on — gets a soft
+     dark seam showing the top plate is actually raised above what's
+     underneath. Lightened + reduced from three stacked shadows to two —
+     the original was tuned for an opaque plate and read as "thick"/
+     heavy once the fill itself went translucent; real glass casts a
+     much softer, thinner shadow than solid metal does. */
+  filter:
+    drop-shadow(0 2px 4px rgba(0,0,0,0.22))
+    drop-shadow(0 0 3px rgba(0,0,0,0.3));
+}
+.panel.hidden-under{opacity:0; pointer-events:none;}
+.panel[data-shape="rect"]{border-radius:10px;}
+.panel[data-shape="round"]{border-radius:50%;}
+.panel[data-shape="diamond"]{border-radius:8px; clip-path:polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%);}
+.panel[data-shape="hex"]{border-radius:6px; clip-path:polygon(25% 4%,75% 4%,98% 50%,75% 96%,25% 96%,2% 50%);}
+.panel[data-shape="bar"]{border-radius:16px;}
+.panel[data-shape="star"]{border-radius:6px; clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}
+.panel[data-shape="pentagon"]{border-radius:8px; clip-path:polygon(50% 0%,100% 38%,82% 100%,18% 100%,0% 38%);}
+.panel[data-shape="circle"]{border-radius:50%;}
+/* real mechanical bracket shapes, not more geometric-icon-style clip-paths
+   like star/diamond/pentagon — an L bracket (vertical arm + full-width
+   foot) and a T bracket (full-width head + centered stem). Their screw
+   anchors (Render.screwSlotOffsets' 'l'/'t' branches) are hand-placed
+   inside each arm specifically, not the generic center cluster/ring —
+   that generic layout is what put a screw floating outside a shape's
+   actual silhouette on star panels earlier in this project. */
+.panel[data-shape="l"]{border-radius:6px; clip-path:polygon(0% 0%, 45% 0%, 45% 65%, 100% 65%, 100% 100%, 0% 100%);}
+.panel[data-shape="t"]{border-radius:6px; clip-path:polygon(0% 0%, 100% 0%, 100% 35%, 65% 35%, 65% 100%, 35% 100%, 35% 35%, 0% 35%);}
+/* frosted-glass material: translucent tinted fill (color-mix lets the
+   panel's own hue through at partial alpha) so whatever's actually behind
+   it — another overlapping plate, the board background — visibly shows
+   through, instead of a flat opaque metal plate. Real DOM z-index still
+   drives which plate is "on top"; the glass look now makes that stacking
+   visually obvious (you can see through the top plate into the one
+   underneath) rather than just implying it. No backdrop-filter here on
+   purpose — inset:2.5px (not 0, see .panel above) means .panel's own
+   translucent white backing sits directly behind this in the shared
+   border band, and backdrop-filter's blur/saturate would pull hard on
+   that white and wash the whole blend out to a flat pastel; plain alpha
+   compositing dilutes far less and still reads as real glass. */
+.panel-face{
+  position:absolute; inset:2.5px;
+  /* was 55%/65% color-mix — closer to a tinted opaque plate than actual
+     glass, since that little transparent room left barely showed
+     whatever was underneath (the board, or a lower panel at an overlap
+     seam). Dropped to 30%/38% so overlapping plates visibly tint each
+     other through the layers, matching the reference's soft layered
+     petals instead of each plate reading as its own solid opaque card. */
+  background:linear-gradient(155deg,
+    color-mix(in srgb, var(--panel-c1) 30%, transparent),
+    color-mix(in srgb, var(--panel-c2) 38%, transparent));
+  /* the inner dark shadow (was -10px 16px at .16 alpha) was doing a lot
+     of the "thick" feeling on its own — a heavy inner shade reads as
+     depth into solid material, not light passing through a thin pane.
+     Softened + shrunk so the face still has a little roundness to it
+     without looking carved. */
+  box-shadow:
+    inset 0 2px 4px rgba(255,255,255,0.4),
+    inset 0 -6px 10px rgba(0,0,0,0.1),
+    inset 0 0 0 1px rgba(255,255,255,0.25);
+  border-radius:inherit;
+  clip-path:inherit;
+}
+.panel-face::after{
+  content:'';
+  position:absolute; inset:0;
+  background:
+    linear-gradient(120deg, rgba(255,255,255,0.32) 0%, transparent 26%, transparent 74%, rgba(255,255,255,0.1) 100%),
+    radial-gradient(circle at 28% 20%, rgba(255,255,255,0.4), transparent 42%);
+  mix-blend-mode:screen;
+  border-radius:inherit;
+  clip-path:inherit;
+  pointer-events:none;
+}
+/* each screw slot sits at a FIXED point on the plate (set inline per
+   slot in Render.panelHtml, via screwSlotOffsets) instead of flowing in
+   a flex row — removing one screw must leave a visible empty hole in
+   that exact spot, not cause the remaining screws to slide into new
+   positions to fill the gap. */
+.panel .screws-holder{
+  position:absolute; inset:0; z-index:2;
+  /* was missing clip-path:inherit (unlike .panel-face, which has it) —
+     on a diamond/hex/star/pentagon plate this left a full UNCLIPPED
+     rectangular hit-box sitting over the plate's real polygon silhouette.
+     Invisible corner area outside the polygon was still capturing clicks,
+     so a small plate sitting on top of a bigger one below could block
+     clicks on the lower plate even in spots its own visible shape never
+     actually covered — confirmed live with the crossed-bar layout, where
+     a small rotated accent plate silently ate clicks on both bars underneath
+     well outside its own painted silhouette. */
+  clip-path:inherit;
+}
+/* round/circle don't set a clip-path at all (just border-radius:50%,
+   which browsers do NOT clip hit-testing to on its own) — same gap,
+   different shapes, so they need their own explicit circular clip. */
+.panel[data-shape="round"] .screws-holder,
+.panel[data-shape="circle"] .screws-holder{
+  clip-path:circle(50% at 50% 50%);
+}
+.screw, .hole-slot{
+  position:absolute;
+  width:24px; height:24px; aspect-ratio:1;
+  transform:translate(-50%,-50%);
+}
+.screw{
+  border-radius:50%;
+  cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:transform .15s ease;
+}
+/* a real drilled/countersunk socket, not a soft dark smudge that fades to
+   transparent at the edge (which just blended into whatever the plate's
+   own colour happened to be and read as washed-out rather than a hole) —
+   opaque dark fill all the way to the rim, a defined edge, and a small
+   warm highlight where light would catch the near lip. */
+.hole-slot{
+  border-radius:50%; pointer-events:none;
+  /* a dark circle on a light plate reads visually BIGGER than a lighter
+     one of the exact same pixel size (irradiation — the classic optical
+     illusion where dark shapes on a light ground appear to bulge past
+     their real edge) — same box as .screw on paper, but next to an
+     actual screw it looked noticeably oversized. Shrunk a bit to
+     compensate, and dropped the outer 1.5px ring (it was adding real
+     extra width on top of the illusion, not just outlining the true
+     edge) so the rendered hole actually matches the screw's footprint. */
+  width:21px; height:21px;
+  /* filled with the page's OWN background color (not a brown "socket"
+     tint) so a removed screw reads as a real hole punched through the
+     plate to whatever's behind it, not a distinct colored dot sitting
+     on top of it. */
+  background:
+    radial-gradient(circle at 30% 26%, rgba(255,255,255,.05), transparent 32%),
+    var(--bg-0);
+  box-shadow:
+    inset 0 3px 6px rgba(0,0,0,.75),
+    inset 0 -1px 1px rgba(255,255,255,.04);
+}
+/* previous version leaned too hard into a glossy sphere/marble look (a
+   bright hotspot fading to near-black at the rim) — a real screw head
+   viewed head-on reads as a flat turned-metal disc: its own color stays
+   dominant across the whole face, a soft diagonal sheen instead of a
+   ball highlight, and a thin bright bevel ring right at the edge where
+   the lathe-turned lip actually catches light. */
+.screw .body{
+  position:absolute; inset:0; border-radius:50%;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.4) 0%, rgba(255,255,255,.08) 35%, rgba(0,0,0,.18) 100%),
+    var(--sc);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255,255,255,.3),
+    inset 0 -3px 4px rgba(0,0,0,.4),
+    inset 0 2px 2px rgba(255,255,255,.25),
+    0 2px 3px rgba(0,0,0,.5);
+  transition:transform .32s cubic-bezier(.3,0,.2,1);
+}
+.screw .slot{ position:absolute; inset:0; }
+.screw .slot::before, .screw .slot::after{
+  content:''; position:absolute; background:rgba(0,0,0,.72); border-radius:2px;
+  box-shadow:inset 0 1px 1.5px rgba(0,0,0,.7), inset 0 -1px 0 rgba(255,255,255,.1), 0 1px 0 rgba(255,255,255,.12);
+}
+.screw .slot::before{ left:19%; right:19%; top:43%; height:14%; }
+.screw .slot::after{ top:19%; bottom:19%; left:43%; width:14%; }
+.screw:hover .body{filter:brightness(1.12);}
+/* every transform below keeps the base translate(-50%,-50%) that centers
+   the screw on its fixed slot position — a bare transform declaration
+   would REPLACE it, not add to it, and the screw would jump off its hole. */
+.screw:active{transform:translate(-50%,-50%) scale(0.9);}
+.screw.locked{cursor:not-allowed; filter:grayscale(0.6) brightness(0.6);}
+.screw.shake{animation:shakeScrew .34s ease;}
+@keyframes shakeScrew{
+  0%,100%{transform:translate(-50%,-50%) translateX(0);}
+  20%{transform:translate(-50%,-50%) translateX(-4px) rotate(-6deg);}
+  40%{transform:translate(-50%,-50%) translateX(4px) rotate(6deg);}
+  60%{transform:translate(-50%,-50%) translateX(-3px) rotate(-4deg);}
+  80%{transform:translate(-50%,-50%) translateX(3px) rotate(4deg);}
+}
+
+/* flying bolt — the actual travel animation from board/hole to a
+   container, driven frame-by-frame from JS (see Render.launchBoltFlight)
+   rather than a CSS transition, so it can follow an arc instead of a
+   straight line. Rendered with the same metallic-gradient + cross-slot
+   look as a real screw, not a plain colored dot. */
+#flylayer{ position:fixed; inset:0; pointer-events:none; z-index:500; }
+.flying-bolt{
+  position:fixed; left:0; top:0; border-radius:50%; pointer-events:none;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.4) 0%, rgba(255,255,255,.08) 35%, rgba(0,0,0,.18) 100%),
+    var(--sc);
+  box-shadow:0 6px 14px rgba(0,0,0,0.5), inset 0 0 0 1.5px rgba(255,255,255,.3), inset 0 2px 2px rgba(255,255,255,.25), inset 0 -3px 4px rgba(0,0,0,.4);
+}
+.flying-bolt .fb-cross{ position:absolute; inset:0; }
+.flying-bolt .fb-cross::before, .flying-bolt .fb-cross::after{
+  content:''; position:absolute; background:rgba(0,0,0,.72); border-radius:1px;
+  box-shadow:inset 0 1px 1px rgba(0,0,0,.7), inset 0 -1px 0 rgba(255,255,255,.1), 0 0.5px 0 rgba(255,255,255,.12);
+}
+.flying-bolt .fb-cross::before{ left:24%; right:24%; top:44%; height:12%; }
+.flying-bolt .fb-cross::after{ top:24%; bottom:24%; left:44%; width:12%; }
+
+/* ---------- holes row ---------- */
+#holes-row{
+  display:flex; gap:8px; justify-content:center; align-items:center;
+  padding:8px 16px;
+  flex-shrink:0;
+}
+.hole-label{font-size:9px; letter-spacing:2px; color:var(--ink-2); position:absolute; margin-top:-24px;}
+.hole{
+  width:30px; height:30px; border-radius:50%;
+  background:radial-gradient(circle at 40% 35%, #000 0%, #0000 60%), var(--steel-1);
+  border:2px solid var(--steel-3);
+  box-shadow:inset 0 4px 8px rgba(0,0,0,0.6);
+  display:flex; align-items:center; justify-content:center;
+  position:relative;
+}
+.hole .body{
+  width:74%; height:74%; border-radius:50%; position:relative;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.4) 0%, rgba(255,255,255,.08) 35%, rgba(0,0,0,.18) 100%),
+    var(--sc);
+  box-shadow:0 0 6px var(--sc), inset 0 0 0 1.5px rgba(255,255,255,.3), inset 0 2px 2px rgba(255,255,255,.25), inset 0 -3px 4px rgba(0,0,0,.45);
+}
+.hole .body::before, .hole .body::after{
+  content:''; position:absolute; background:rgba(0,0,0,.72); border-radius:1px;
+  box-shadow:inset 0 1px 1px rgba(0,0,0,.7), inset 0 -1px 0 rgba(255,255,255,.1), 0 0.5px 0 rgba(255,255,255,.12);
+}
+.hole .body::before{ left:24%; right:24%; top:44%; height:12%; }
+.hole .body::after{ top:24%; bottom:24%; left:44%; width:12%; }
+.hole.free{cursor:default;}
+
+/* ---------- tools row ---------- */
+#tools-row{
+  display:flex; gap:8px; justify-content:center; padding:4px 16px 12px; flex-shrink:0;
+}
+.tool-btn{
+  flex:1; max-width:82px;
+  background:linear-gradient(180deg, var(--steel-2), var(--steel-1));
+  border:1px solid var(--steel-3);
+  border-radius:10px;
+  padding:6px 4px 5px;
+  display:flex; flex-direction:column; align-items:center; gap:2px;
+  color:var(--ink-1);
+  cursor:pointer;
+}
+.tool-btn .t-icon{font-size:14px;}
+.tool-btn .t-label{font-size:8px; letter-spacing:1px; text-transform:uppercase; color:var(--ink-2);}
+.tool-btn .t-count{font-size:9px; color:var(--brass); font-weight:700;}
+.tool-btn:active{transform:scale(0.94);}
+.tool-btn.disabled{opacity:0.35; pointer-events:none;}
+
+/* ---------- overlays ---------- */
+.overlay{
+  /* fixed, not absolute — same reasoning as #hud: this used to only cover
+     its containing block (the ~480px game column), leaving the win/fail
+     dimming visibly stop short of the real screen edges on wide viewports
+     instead of covering the whole thing. */
+  position:fixed; inset:0; z-index:100;
+  background:rgba(10,12,14,0.86);
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  gap:14px; padding:30px;
+  opacity:0; pointer-events:none; transition:opacity .3s ease;
+}
+.overlay.show{opacity:1; pointer-events:auto;}
+.overlay h2{margin:0; font-size:26px; letter-spacing:1px;}
+.overlay p{margin:0; color:var(--ink-1); font-size:13px; text-align:center; max-width:280px;}
+.overlay .stat-row{display:flex; gap:22px; margin:6px 0;}
+.overlay .stat{text-align:center;}
+.overlay .stat .v{font-family:var(--font-mono); font-size:20px; color:var(--brass);}
+.overlay .stat .l{font-size:9px; letter-spacing:2px; color:var(--ink-2);}
+.big-btn{
+  background:linear-gradient(180deg, var(--brass), var(--brass-dim));
+  color:#241a05; border:none; border-radius:12px;
+  padding:13px 28px; font-size:14px; font-weight:700; letter-spacing:1px;
+  cursor:pointer; box-shadow:0 6px 14px rgba(217,164,65,0.25);
+}
+.big-btn:active{transform:scale(0.96);}
+.ghost-btn{
+  background:transparent; border:1px solid var(--steel-3); color:var(--ink-1);
+  border-radius:12px; padding:10px 22px; font-size:12px; letter-spacing:1px; cursor:pointer;
+}
+
+/* ---------- in-game confirm dialog ---------- */
+/* z-index above .overlay (100) since this fires FROM the pause overlay
+   ("restart"/"main menu" while paused) as well as standalone (settings'
+   reset-progress) — needs to sit on top of whichever overlay is already
+   showing, not behind it. */
+#confirm-overlay{
+  position:fixed; inset:0; z-index:200;
+  /* near-opaque, not the same 0.86 alpha as .overlay — this dialog can
+     fire ON TOP of an already-showing .overlay (pause), and two
+     translucent rgba(10,12,14,0.86) layers stacked let the body's own
+     radial-gradient background (large, deliberately subtle, meant to be
+     invisible under ONE overlay) show through as a visible soft-edged
+     box on wide desktop viewports where much more of that gradient is
+     on screen than on a narrow phone width. Solid-enough alpha here
+     kills that bleed-through regardless of what's showing behind it. */
+  background:rgba(8,9,11,0.97);
+  display:flex; align-items:center; justify-content:center; padding:30px;
+  opacity:0; pointer-events:none; transition:opacity .2s ease;
+}
+#confirm-overlay.show{opacity:1; pointer-events:auto;}
+#confirm-box{
+  background:linear-gradient(180deg, var(--steel-2), var(--steel-1));
+  border:1px solid var(--steel-3);
+  border-radius:var(--radius-panel);
+  padding:22px 22px 18px;
+  max-width:300px;
+  display:flex; flex-direction:column; align-items:center; gap:16px;
+  box-shadow:0 12px 30px rgba(0,0,0,0.5);
+}
+#confirm-box p{margin:0; color:var(--ink-0); font-size:13px; line-height:1.5; text-align:center;}
+#confirm-box .confirm-btns{display:flex; gap:10px; justify-content:center;}
+#confirm-box .big-btn, #confirm-box .ghost-btn{padding:10px 20px; font-size:12px;}
+
+/* ---------- menu screen ---------- */
+#screen-menu{align-items:center; justify-content:center; gap:22px;}
+.logo{text-align:center;}
+.logo .l1{font-size:15px; letter-spacing:8px; color:var(--ink-2); font-family:var(--font-mono);}
+.logo .l2{font-size:46px; font-weight:800; letter-spacing:2px; color:var(--ink-0);
+  text-shadow:0 2px 0 #000, 0 0 30px rgba(217,164,65,0.25);}
+.logo .l2 span{color:var(--brass);}
+.logo-screws{display:flex; gap:10px; margin-top:16px; justify-content:center;}
+.logo-screws .body{width:26px; height:26px; border-radius:50%;}
+.menu-buttons{display:flex; flex-direction:column; gap:12px; width:220px;}
+.menu-buttons .big-btn{width:100%;}
+
+/* ---------- level select ---------- */
+#screen-levels{padding:16px;}
+.lvl-header{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+.lvl-header h3{margin:0; font-size:14px; letter-spacing:2px; color:var(--ink-1);}
+#lvl-grid{
+  flex:1; overflow-y:auto; display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding:6px 2px 20px;
+}
+.lvl-cell{
+  aspect-ratio:1; border-radius:12px; background:var(--steel-1); border:1px solid var(--steel-3);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  font-family:var(--font-mono); font-weight:700; cursor:pointer; position:relative;
+}
+.lvl-cell.locked{opacity:0.3; cursor:not-allowed;}
+.lvl-cell.done{border-color:var(--good); color:var(--good);}
+.lvl-cell .chk{position:absolute; top:4px; right:6px; font-size:9px; color:var(--good);}
+
+/* ---------- settings ---------- */
+#screen-settings{padding:20px; gap:14px;}
+.setting-row{
+  display:flex; align-items:center; justify-content:space-between;
+  background:var(--steel-1); border:1px solid var(--steel-3); border-radius:10px;
+  padding:12px 16px;
+}
+.switch{width:44px; height:24px; border-radius:20px; background:var(--steel-3); position:relative; cursor:pointer; flex-shrink:0;}
+.switch .knob{position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:var(--ink-2); transition:.2s;}
+.switch.on{background:var(--brass-dim);}
+.switch.on .knob{left:22px; background:var(--brass);}
+
+/* ---------- debug ---------- */
+#debug-panel{
+  position:absolute; bottom:0; left:0; right:0; max-height:46%; overflow:auto;
+  background:rgba(0,0,0,0.92); border-top:1px solid var(--brass); z-index:400;
+  font-family:var(--font-mono); font-size:10px; padding:10px; display:none; color:#9fe89f;
+  white-space:pre-wrap;
+}
+#debug-panel.show{display:block;}
+#debug-panel .dbg-btns{display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap;}
+#debug-panel button{font-size:9px; padding:4px 8px; background:#222; color:#9fe89f; border:1px solid #444; border-radius:4px;}
+
+.invalid-flash{animation:invalidFlash .3s ease;}
+@keyframes invalidFlash{
+  0%,100%{box-shadow:none;}
+  40%{box-shadow:0 0 0 3px var(--danger) inset;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- MENU -->
+  <div class="screen" id="screen-menu">
+    <div class="logo">
+      <div class="l1">MECHANICAL PUZZLE</div>
+      <div class="l2">SCREW<span>SORT</span></div>
+      <div class="logo-screws" id="logo-screws"></div>
+    </div>
+    <div class="menu-buttons">
+      <button class="big-btn" id="btn-play">PLAY</button>
+      <button class="ghost-btn" id="btn-levels">LEVELS</button>
+      <button class="ghost-btn" id="btn-settings">SETTINGS</button>
+    </div>
+    <div style="position:absolute; bottom:10px; font-size:9px; letter-spacing:1px; color:var(--ink-2); font-family:var(--font-mono); cursor:pointer;" id="version-tag">v1.0 · original puzzle · not affiliated with any third party</div>
+  </div>
+
+  <!-- LEVEL SELECT -->
+  <div class="screen hidden" id="screen-levels">
+    <div class="lvl-header">
+      <button class="hud-btn" id="btn-levels-back">←</button>
+      <h3>SELECT LEVEL</h3>
+      <div style="width:38px;"></div>
+    </div>
+    <div id="lvl-grid"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="screen hidden" id="screen-settings">
+    <div class="lvl-header">
+      <button class="hud-btn" id="btn-settings-back">←</button>
+      <h3>SETTINGS</h3>
+      <div style="width:38px;"></div>
+    </div>
+    <div class="setting-row">
+      <span>Sound Effects</span>
+      <div class="switch on" id="switch-sound"><div class="knob"></div></div>
+    </div>
+    <div class="setting-row">
+      <span>Vibration</span>
+      <div class="switch on" id="switch-haptics"><div class="knob"></div></div>
+    </div>
+    <div class="setting-row">
+      <span>Reset Progress</span>
+      <button class="ghost-btn" id="btn-reset-progress" style="padding:6px 14px;">Reset</button>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div class="screen hidden" id="screen-game">
+    <div id="hud">
+      <button class="hud-btn" id="btn-back-menu">←</button>
+      <div id="hud-title">
+        <div id="hud-level-num">LEVEL 1</div>
+        <div id="hud-moves">0 moves</div>
+      </div>
+      <div style="width:38px;"></div>
+    </div>
+
+    <div id="containers-row"></div>
+
+    <div style="position:relative;">
+      <div id="holes-row"></div>
+    </div>
+
+    <div id="board-wrap"><div id="board"></div></div>
+
+    <div id="tools-row">
+      <div class="tool-btn" id="tool-drill"><div class="t-icon">🔧</div><div class="t-label">Drill</div><div class="t-count">0</div></div>
+      <div class="tool-btn" id="tool-pause"><div class="t-icon">⏸</div><div class="t-label">Pause</div></div>
+    </div>
+
+    <!-- Pause overlay -->
+    <div class="overlay" id="overlay-pause">
+      <h2>PAUSED</h2>
+      <p>The screws aren't going anywhere — take your time.</p>
+      <button class="big-btn" id="btn-resume">RESUME</button>
+    </div>
+
+    <!-- Win overlay -->
+    <div class="overlay" id="overlay-win">
+      <h2 style="color:var(--good);">LEVEL COMPLETE</h2>
+      <div class="stat-row">
+        <div class="stat"><div class="v" id="win-moves">0</div><div class="l">MOVES</div></div>
+        <div class="stat"><div class="v" id="win-best">0</div><div class="l">BEST</div></div>
+      </div>
+      <button class="big-btn" id="btn-next-level">NEXT LEVEL</button>
+      <button class="ghost-btn" id="btn-replay-win">REPLAY</button>
+    </div>
+
+    <!-- Fail overlay -->
+    <div class="overlay" id="overlay-fail">
+      <h2 style="color:var(--danger);">PUZZLE STUCK</h2>
+      <p>No screw can reach a container and every hole is full. Rewind and try a different order.</p>
+      <button class="big-btn" id="btn-retry-fail">RETRY</button>
+      <button class="ghost-btn" id="btn-menu-fail">MAIN MENU</button>
+    </div>
+  </div>
+
+  <div id="debug-panel">
+    <div class="dbg-btns">
+      <button id="dbg-validate">Validate</button>
+      <button id="dbg-solve">Solve</button>
+      <button id="dbg-reset">Reset</button>
+      <button id="dbg-next">Next Lvl</button>
+      <button id="dbg-close">Close</button>
+    </div>
+    <div id="dbg-out"></div>
+  </div>
+  <div id="flylayer"></div>
+
+  <!-- in-game confirm dialog — replaces window.confirm() so "are you
+       sure" prompts stay styled like the rest of the game instead of
+       popping a native browser dialog. Sits above every other overlay
+       (including the pause overlay it's usually triggered from). -->
+  <div id="confirm-overlay">
+    <div id="confirm-box">
+      <p id="confirm-message"></p>
+      <div class="confirm-btns">
+        <button class="big-btn" id="confirm-yes">YES</button>
+        <button class="ghost-btn" id="confirm-no">CANCEL</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   COLORS
+   ============================================================ */
+const COLORS = {
+  red:    {hex:'#e2523c', sym:'●'},
+  blue:   {hex:'#3d8fe0', sym:'▲'},
+  green:  {hex:'#4bbf7a', sym:'■'},
+  yellow: {hex:'#e0bd3d', sym:'★'},
+  purple: {hex:'#a86bd1', sym:'◆'},
+  orange: {hex:'#e08a3d', sym:'✚'},
+  cyan:   {hex:'#3dc7c2', sym:'✶'}
+};
+const COLOR_KEYS = Object.keys(COLORS);
+const SHAPES = ['rect','round','diamond','hex','bar','star','pentagon','circle','l','t'];
+
+/* ============================================================
+   RNG (seeded, deterministic per level)
+   ============================================================ */
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function pick(rng, arr){ return arr[Math.floor(rng()*arr.length)]; }
+function shuffle(rng, arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(rng()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+/* ============================================================
+   LEVEL GENERATION  (structural + color assignment + validation)
+   ============================================================ */
+// stackDepth is always 1 now — every plate is its own separate region/
+// panel that's actually visible from the moment the level loads, not one
+// hidden behind another in the same slot and only revealed once the
+// first one falls. Region count (via templateIdx) is what scales plate
+// count now; queueLen/capMax are recalibrated to fit the resulting
+// (smaller, since nothing doubles up per slot) capacity.
+// queueLen*3 (total screws) is kept strictly <= regionCount*capMax (the
+// worst-case max every region could hold) so the pool always distributes
+// completely across exactly one panel per region — no leftover, so no
+// "safety dump" pile-up that would silently reintroduce a hidden stack.
+function tierFor(levelNum){
+  if(levelNum<=3) return {numColors:2, slots:1, queueLen:2, holes:4, stackDepth:1, capMax:3, templateIdx:0};
+  if(levelNum<=8) return {numColors:3, slots:2, queueLen:3, holes:4, stackDepth:1, capMax:3, templateIdx:1};
+  if(levelNum<=15) return {numColors:4, slots:3, queueLen:5, holes:4, stackDepth:1, capMax:4, templateIdx:2};
+  if(levelNum<=24) return {numColors:5, slots:3, queueLen:7, holes:5, stackDepth:1, capMax:4, templateIdx:3};
+  // beyond level 24 this used to cap out at queueLen 7+3=10 forever (the
+  // min(3,...) never grew past its ceiling) — every level from 33 onward
+  // generated the EXACT same complexity (30 screws / 8 plates / 6 colors),
+  // just reshuffled, so the game stopped getting harder despite levels
+  // still climbing. capMax now grows first (5->8, reached by level 51),
+  // THEN queueLen keeps climbing on top of that (7->21, reached by level
+  // 66) — paced so queueLen*3 never exceeds the fixed 8-region template's
+  // regionCount*capMax ceiling (checked at every step up to 63<=64, a
+  // 1-screw safety margin) — and the 7th color (cyan) unlocks at level 60
+  // for even more matching complexity once plate/screw count has already
+  // maxed out. Real difficulty keeps climbing instead of flatlining.
+  // capMax capped at 6 (not pushed higher) specifically to keep each
+  // individual plate's screws legible — screwSlotOffsets' ring layout for
+  // 5+ screws only has so much room on a plate before the 24px screw
+  // icons start crowding each other. Once that's near its own visual
+  // ceiling (~level 50), templateIdx switches to T4 (10 regions instead
+  // of 8) so further difficulty comes from genuinely more plates on
+  // screen, not more crowding on the same ones.
+  const stage = Math.floor((levelNum-24)/3);
+  const templateIdx = levelNum>=50 ? 4 : 3;
+  const regionCount = templateIdx===4 ? 10 : 8;
+  const capMax = Math.min(6, 4+Math.floor(stage/3));
+  const queueLen = Math.min(Math.floor(regionCount*capMax/3), 7+stage);
+  const numColors = levelNum>=60 ? 7 : 6;
+  return {numColors, slots:3, queueLen, holes:5, stackDepth:1, capMax, templateIdx};
+}
+
+/* ---------------------------------------------------------------------------------
+   Region/plate composition. Every level's plate layout comes from
+   generateProceduralPlates (see below) — an actual generator, not a
+   hand-typed list of coordinates. REGION_COUNTS maps tier.templateIdx to
+   how many plates that tier's levels get; difficulty scaling (screw
+   counts, colors, hole capacity) all still comes from tierFor as before,
+   this only controls the composition's plate count.
+   This project used to ship ~15 hand-typed coordinate lists (one "cluster
+   template" per difficulty tier, several variants each) before the
+   generator existed. They were a genuinely useful design reference while
+   building the generator against, but kept as dead weight once the
+   generator reliably outperforms them (quality-scored + regenerated —
+   see buildStructure) there was no real reason to keep shipping them
+   alongside it. */
+const REGION_COUNTS = [3, 4, 6, 8, 10];
+// axis-aligned rect overlap — still correct (and cheap) for the common
+// case where neither rect is rotated, which is why it's kept as the
+// fast path inside rectOverlap below rather than always going through
+// full polygon math.
+function aabbOverlap(a,b){
+  return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+}
+// oriented-rectangle corners for SAT — rot is degrees around the box's
+// own center, matching how it's actually rendered (CSS transform:rotate
+// on .panel rotates around its own center, not the region's top-left).
+function obbCorners(r){
+  const cx=r.x+r.w/2, cy=r.y+r.h/2, hw=r.w/2, hh=r.h/2;
+  const rad=(r.rot||0)*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
+  return [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([dx,dy])=>({
+    x:cx+dx*cos-dy*sin, y:cy+dx*sin+dy*cos
+  }));
+}
+// Separating Axis Theorem for two rotated rectangles — needed once
+// plates can rotate, because axis-aligned bounding-box overlap goes
+// wrong in both directions: two long bars crossing at an angle can
+// visually intersect while their AABBs don't touch at all, and two
+// bars that merely come close diagonally can have overlapping AABBs
+// while their actual rotated silhouettes never touch. This is what
+// blockedByHigherZ/overlaps below is built on, so a rotated template's
+// occlusion/color-clash logic stays correct instead of silently wrong.
+function satOverlap(polyA, polyB){
+  for(const poly of [polyA, polyB]){
+    for(let i=0;i<4;i++){
+      const p1=poly[i], p2=poly[(i+1)%4];
+      const ax=-(p2.y-p1.y), ay=(p2.x-p1.x);
+      const len=Math.hypot(ax,ay)||1, nx=ax/len, ny=ay/len;
+      let minA=Infinity,maxA=-Infinity,minB=Infinity,maxB=-Infinity;
+      for(const pt of polyA){ const d=pt.x*nx+pt.y*ny; if(d<minA)minA=d; if(d>maxA)maxA=d; }
+      for(const pt of polyB){ const d=pt.x*nx+pt.y*ny; if(d<minB)minB=d; if(d>maxB)maxB=d; }
+      if(maxA<minB || maxB<minA) return false; // found a separating axis
+    }
+  }
+  return true;
+}
+function rectOverlap(a,b){
+  if(!a.rot && !b.rot) return aabbOverlap(a,b);
+  return satOverlap(obbCorners(a), obbCorners(b));
+}
+
+/* ============================================================
+   TRUE POLYGON INTERSECTION — rectOverlap/SAT above approximates every
+   plate as its bounding rectangle, which is fine for rect/bar (no real
+   clip) and round/circle (an inscribed ellipse never gets close to its
+   own bounding box's corners), but a diamond/hex/star/pentagon/L/T's
+   REAL silhouette can differ a lot from its box — two star plates whose
+   boxes overlap can have their actual pointed silhouettes not touch at
+   all, and vice versa. This computes real per-shape polygon vertices
+   (matching each shape's CSS clip-path exactly) and tests genuine
+   polygon-vs-polygon intersection instead of the bounding-box proxy.
+   Used for blockedByHigherZ/overlaps once a region's shape is known
+   (see regionsFromTemplate) — the generation-time candidate SEARCH in
+   generateProceduralPlates still uses the cheaper rectOverlap, since
+   shapes aren't assigned until after that search runs.
+   ============================================================ */
+// vertices in 0-100 percent-of-box space, one loop per shape — MUST stay
+// in sync with the matching clip-path in the CSS above (.panel[data-shape=...]).
+// round/circle have no clip-path (just border-radius:50%, a true ellipse
+// inscribed in the box) so they're approximated here as a 16-gon instead.
+function ellipsePolygonPct(n){
+  const pts=[];
+  for(let i=0;i<n;i++){
+    const a = Math.PI*2*i/n;
+    pts.push([50+Math.cos(a)*50, 50+Math.sin(a)*50]);
+  }
+  return pts;
+}
+const SHAPE_POLYGONS_PCT = {
+  rect:  [[0,0],[100,0],[100,100],[0,100]],
+  bar:   [[0,0],[100,0],[100,100],[0,100]],
+  round: ellipsePolygonPct(16),
+  circle: ellipsePolygonPct(16),
+  diamond: [[50,2],[98,50],[50,98],[2,50]],
+  hex: [[25,4],[75,4],[98,50],[75,96],[25,96],[2,50]],
+  star: [[50,0],[61,35],[98,35],[68,57],[79,91],[50,70],[21,91],[32,57],[2,35],[39,35]],
+  pentagon: [[50,0],[100,38],[82,100],[18,100],[0,38]],
+  l: [[0,0],[45,0],[45,65],[100,65],[100,100],[0,100]],
+  t: [[0,0],[100,0],[100,35],[65,35],[65,100],[35,100],[35,35],[0,35]],
+};
+// world-space polygon for a region+shape: scale the shape's local 0-100%
+// vertices to this region's actual w/h, then rotate around the region's
+// own center by its rot — same transform CSS applies to the real .panel
+// (percent-of-box sizing, then transform:rotate around center).
+function shapePolygonWorld(region, shape){
+  const local = SHAPE_POLYGONS_PCT[shape] || SHAPE_POLYGONS_PCT.rect;
+  const cx=region.x+region.w/2, cy=region.y+region.h/2;
+  const rad=(region.rot||0)*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
+  return local.map(([px,py])=>{
+    const lx=(px/100-0.5)*region.w, ly=(py/100-0.5)*region.h;
+    return {x:cx+lx*cos-ly*sin, y:cy+lx*sin+ly*cos};
+  });
+}
+function cross2(a,b,c){ return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x); }
+function onSegment(a,b,p){
+  return Math.min(a.x,b.x)-1e-9<=p.x && p.x<=Math.max(a.x,b.x)+1e-9 &&
+         Math.min(a.y,b.y)-1e-9<=p.y && p.y<=Math.max(a.y,b.y)+1e-9;
+}
+function segmentsIntersect(p1,p2,p3,p4){
+  const d1=cross2(p3,p4,p1), d2=cross2(p3,p4,p2), d3=cross2(p1,p2,p3), d4=cross2(p1,p2,p4);
+  if(((d1>0&&d2<0)||(d1<0&&d2>0)) && ((d3>0&&d4<0)||(d3<0&&d4>0))) return true;
+  if(d1===0 && onSegment(p3,p4,p1)) return true;
+  if(d2===0 && onSegment(p3,p4,p2)) return true;
+  if(d3===0 && onSegment(p1,p2,p3)) return true;
+  if(d4===0 && onSegment(p1,p2,p4)) return true;
+  return false;
+}
+function pointInPolygon(pt, poly){
+  let inside=false;
+  for(let i=0,j=poly.length-1; i<poly.length; j=i++){
+    const xi=poly[i].x, yi=poly[i].y, xj=poly[j].x, yj=poly[j].y;
+    if(((yi>pt.y)!==(yj>pt.y)) && (pt.x < (xj-xi)*(pt.y-yi)/(yj-yi)+xi)) inside=!inside;
+  }
+  return inside;
+}
+// general simple-polygon intersection (correct for CONCAVE polygons too,
+// unlike SAT which only guarantees correctness for convex shapes — star/
+// L/T all have concave notches). Two simple polygons intersect iff any
+// pair of edges crosses, OR one is entirely nested inside the other with
+// no edges crossing at all.
+function polygonsIntersect(polyA, polyB){
+  for(let i=0;i<polyA.length;i++){
+    const a1=polyA[i], a2=polyA[(i+1)%polyA.length];
+    for(let j=0;j<polyB.length;j++){
+      const b1=polyB[j], b2=polyB[(j+1)%polyB.length];
+      if(segmentsIntersect(a1,a2,b1,b2)) return true;
+    }
+  }
+  return pointInPolygon(polyA[0], polyB) || pointInPolygon(polyB[0], polyA);
+}
+// the real per-shape check used once shapes are known (regionsFromTemplate).
+function shapeOverlap(a, b){
+  return polygonsIntersect(shapePolygonWorld(a, a.shape), shapePolygonWorld(b, b.shape));
+}
+// PROCEDURAL COMPOSITION — this ACTUALLY GENERATES a plate layout instead
+// of picking from a short hand-typed list. One long "spine" bar is placed
+// at a randomized position/length/rotation (not locked to board-center,
+// which is what made every hand-typed template read as "the same centered
+// cluster"), then each further plate is attached to a randomly-chosen
+// EXISTING plate by searching candidate placements until one genuinely
+// intersects it — verified with the real rectOverlap/SAT check, the same
+// one occlusion/color-clash rely on, not just eyeballed and assumed.
+// Continuous random angles/offsets mean two attachments essentially never
+// land as an exact mirror of each other, so the result reads as a
+// deliberately assembled, asymmetric pile rather than "center + symmetric
+// shoulders" every time. `mechanical:true` marks every plate this
+// generates so buildLevel's shape picker (below) weights it toward bars/
+// rects/rounds instead of decorative star/diamond/pentagon clip-paths.
+function generateProceduralPlates(rng, count){
+  const plates = [];
+  const onBoard = (p)=> p.x>=2 && p.y>=2 && p.x+p.w<=98 && p.y+p.h<=98;
+  const spineLen = 55 + rng()*22;
+  const spineThick = 13 + rng()*5;
+  const spineCx = 38 + rng()*24, spineCy = 38 + rng()*24; // randomized centroid, not fixed 50/50
+  const spineRot = -42 + rng()*84;
+  // clamped the same way onBoard() checks attachments below — the
+  // randomized centroid + length combination can otherwise push the
+  // spine itself a fraction of a percent past the board edge (found via
+  // a 2000-seed sweep: ~0.25% of seeds), the one plate placement in this
+  // function that wasn't being validated at all.
+  // forceBar carries through to buildLevel's shape picker (below) so a
+  // plate the GENERATOR built as a long strut actually RENDERS as one —
+  // otherwise a random shape pick could hand a genuinely long/thin
+  // region a rounder shape, and its screws (which follow the plate's own
+  // long axis for bar/rect/round via screwSlotOffsets' "linear" branch)
+  // would stop reading as anchored along the strut's real length.
+  plates.push({
+    x:Math.max(2, Math.min(98-spineLen, spineCx-spineLen/2)),
+    y:Math.max(2, Math.min(98-spineThick, spineCy-spineThick/2)),
+    w:spineLen, h:spineThick, z:0, rot:spineRot, mechanical:true, forceBar:true
+  });
+  for(let i=1;i<count;i++){
+    const attachTo = plates[Math.floor(rng()*plates.length)];
+    const acx = attachTo.x+attachTo.w/2, acy = attachTo.y+attachTo.h/2;
+    let placed = null;
+    for(let attempt=0; attempt<40 && !placed; attempt++){
+      const isBar = rng()<0.55;
+      const w = isBar ? 36+rng()*30 : 18+rng()*20;
+      const h = isBar ? 12+rng()*6  : 16+rng()*16;
+      const rot = -55 + rng()*110;
+      const angle = rng()*Math.PI*2;
+      const dist = 6 + rng()*(Math.max(attachTo.w,attachTo.h)*0.35);
+      const cand = {x:acx+Math.cos(angle)*dist-w/2, y:acy+Math.sin(angle)*dist-h/2, w, h, z:i, rot, mechanical:true, forceBar:isBar};
+      if(!onBoard(cand) || !rectOverlap(cand, attachTo)) continue;
+      placed = cand;
+    }
+    // guaranteed-safe fallback for the rare case 40 tries never landed
+    // both on-board AND overlapping — generation must never just fail.
+    if(!placed) placed = {x:Math.max(2,Math.min(78,acx-10)), y:Math.max(2,Math.min(78,acy-10)), w:20, h:20, z:i, rot:0, mechanical:true};
+    plates.push(placed);
+  }
+  return plates;
+}
+// a diamond/hex/star/pentagon clip-path assumes a roughly square box —
+// stretched onto a genuinely long/thin region it reads as a distorted,
+// pinched sliver rather than a real bar. Elongated/forced-bar regions
+// restrict the shape pool to what actually looks right at that aspect.
+const MECHANICAL_SHAPE_POOL = ['bar','bar','rect','rect','round','round','hex','circle','diamond','l','l','t','t'];
+function pickRegionShape(rng, region){
+  const regionAspect = Math.max(region.w/region.h, region.h/region.w);
+  if(region.forceBar) return pick(rng, ['bar','rect']);
+  if(regionAspect>1.8) return pick(rng, ['bar','rect','round']);
+  if(region.mechanical) return pick(rng, MECHANICAL_SHAPE_POOL);
+  return pick(rng, SHAPES);
+}
+function regionsFromTemplate(template, rng){
+  const regions = template.map((def,i)=>({
+    id:'r'+i, x:def.x, y:def.y, w:def.w, h:def.h, z:def.z, rot:def.rot||0,
+    mechanical:!!def.mechanical, forceBar:!!def.forceBar, stack:[]
+  }));
+  // shape is assigned HERE now (not later in buildLevel) specifically so
+  // blockedByHigherZ/overlaps below can test each region's REAL polygon
+  // silhouette (shapeOverlap) instead of its bounding-box approximation —
+  // true polygon intersection needs to know the actual shape to build the
+  // right polygon.
+  regions.forEach(r=>{ r.shape = pickRegionShape(rng, r); });
+  regions.forEach(r=>{
+    r.blockedByHigherZ = regions.filter(o=>o.z>r.z && shapeOverlap(r,o)).map(o=>o.id);
+    // ALL overlapping neighbors regardless of z (not just higher ones) —
+    // used only for plate-color assignment below, so two plates that
+    // visually overlap never end up the same (or near-identical) color,
+    // which is what made an occlusion boundary between them read as an
+    // invisible "cut" rather than an obviously-on-top plate.
+    r.overlaps = regions.filter(o=>o.id!==r.id && shapeOverlap(r,o)).map(o=>o.id);
+  });
+  return regions;
+}
+// explicit screw/plate DEPENDENCY GRAPH — blockedByHigherZ above already
+// encodes "must clear this plate before that one," but only implicitly
+// (a per-region property you'd have to reconstruct by hand). This turns
+// the same relationships into a real graph structure (nodes + directed
+// edges, blocker -> blocked) attached to the level, so the dependency
+// relationships that already drive real gameplay are inspectable/usable
+// as actual data instead of purely implicit z-index comparisons.
+function buildDependencyGraph(regions){
+  const nodes = regions.map(r=>r.id);
+  const edges = [];
+  regions.forEach(r=>{
+    r.blockedByHigherZ.forEach(blockerId=>edges.push({from:blockerId, to:r.id}));
+  });
+  return {nodes, edges};
+}
+function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+// heuristic composition score (0-100) for a generated layout — approximates
+// the things that separate "a deliberately assembled mechanical pile" from
+// "a technically-valid but random scatter of boxes": how much of the board
+// it actually fills, whether its centroid sits off-center (real asymmetry,
+// not always-centered), how much the rotations/sizes actually vary instead
+// of being samey, and whether plates are meaningfully connected (not a
+// disconnected scatter, not everything piled on everything). Only run
+// against PROCEDURAL layouts (see buildStructure) — hand-typed templates
+// were already eyeballed and approved directly, and this heuristic is a
+// proxy for taste, not a substitute for it.
+function scoreComposition(regions){
+  const areas = regions.map(r=>r.w*r.h);
+  const occArea = areas.reduce((a,b)=>a+b,0);
+  let sumX=0, sumY=0;
+  regions.forEach((r,i)=>{ sumX+=(r.x+r.w/2)*areas[i]; sumY+=(r.y+r.h/2)*areas[i]; });
+  const cx=sumX/occArea, cy=sumY/occArea;
+  const centerDist = Math.hypot(cx-50, cy-50);
+
+  const occupancy = occArea/(100*100); // a density proxy, not literal board coverage (plates overlap)
+  const rots = regions.map(r=>r.rot||0);
+  const rotSpread = Math.max(...rots)-Math.min(...rots);
+  const meanArea = occArea/areas.length;
+  const areaVar = areas.reduce((s,a)=>s+(a-meanArea)**2,0)/areas.length;
+  const sizeDiversity = Math.sqrt(areaVar)/meanArea;
+  const avgOverlaps = regions.reduce((s,r)=>s+r.overlaps.length,0)/regions.length;
+
+  const occScore = clamp01(1-Math.abs(occupancy-0.55)/0.55);
+  const asymScore = clamp01(centerDist/12);
+  const angleScore = clamp01(rotSpread/60);
+  const sizeScore = clamp01(sizeDiversity/0.4);
+  // target scales with plate count — more plates naturally means more
+  // pairwise overlaps even in a well-connected (not over-piled) layout;
+  // a fixed target here under-scored every larger composition once real
+  // polygon overlap (stricter/more revealing than the old bounding-box
+  // check) replaced the rectangle approximation. ~0.65 overlaps per
+  // plate matched observed real-generator output across a 1000-seed
+  // sweep at every plate count from 3 to 10.
+  const overlapTarget = Math.max(1, regions.length*0.65);
+  const overlapScore = clamp01(1-Math.abs(avgOverlaps-overlapTarget)/overlapTarget);
+
+  return 100*(0.30*occScore + 0.20*asymScore + 0.20*angleScore + 0.15*sizeScore + 0.15*overlapScore);
+}
+function buildStructure(rng, tier){
+  const regionCount = REGION_COUNTS[tier.templateIdx] || 4;
+  // quality gate: generate a few candidates, score each, keep the best.
+  // Regenerating (not just accepting whatever came out first) is what
+  // actually stops an occasional bad-looking random layout from reaching
+  // a player — the solver already guards correctness, this guards
+  // composition quality the same way.
+  const QUALITY_TARGET = 62;
+  let best = regionsFromTemplate(generateProceduralPlates(rng, regionCount), rng);
+  let bestScore = scoreComposition(best);
+  for(let attempt=0; attempt<5 && bestScore<QUALITY_TARGET; attempt++){
+    const cand = regionsFromTemplate(generateProceduralPlates(rng, regionCount), rng);
+    const candScore = scoreComposition(cand);
+    if(candScore>bestScore){ best=cand; bestScore=candScore; }
+  }
+  return best;
+}
+
+function buildLevel(levelNum, attemptSeed, tierOverride){
+  const tier = tierOverride || tierFor(levelNum);
+  const rng = mulberry32(levelNum*99991 + attemptSeed*7919 + 13);
+  const colorList = COLOR_KEYS.slice(0, tier.numColors);
+
+  const queue = [];
+  for(let i=0;i<tier.queueLen;i++) queue.push(pick(rng, colorList));
+
+  // color pool: 3 of each queue entry
+  let pool = [];
+  queue.forEach(c=>{ pool.push(c,c,c); });
+  pool = shuffle(rng, pool);
+
+  const regions = buildStructure(rng, tier);
+  const panels = {};
+  const screws = {};
+  let panelCounter=0, screwCounter=0;
+  let poolIdx=0;
+
+  // exactly ONE panel per region — every plate is generated and visible
+  // at once, nothing hidden in a stack behind another. Each region takes
+  // a fair share of the remaining pool (capped at capMax), so the whole
+  // pool is distributed across the regions with nothing left over —
+  // tierFor keeps queueLen*3 <= regionCount*capMax specifically so this
+  // never runs short.
+  // z-ascending (most-blocked/deepest plate first) — colors get assigned
+  // from the pool in the order the PUZZLE actually resolves in, not
+  // arbitrary template array order. The base plate a player can only
+  // reach after clearing everything above it gets its color locked in
+  // first; the immediately-accessible top plates get whatever's left.
+  // That's a real (if modest) link between color assignment and
+  // structure, rather than colors being purely independent of it.
+  const regionOrder = regions.slice().sort((a,b)=>a.z-b.z).map(r=>r.id);
+  for(let ri=0; ri<regionOrder.length; ri++){
+    const remainingPool = pool.length-poolIdx;
+    if(remainingPool<=0) break;
+    const remainingRegions = regionOrder.length-ri;
+    const n = Math.max(1, Math.min(tier.capMax, Math.ceil(remainingPool/remainingRegions), remainingPool));
+    const rid = regionOrder[ri];
+    const pid = 'p'+(panelCounter++);
+    const sIds = [];
+    for(let k=0;k<n;k++){
+      const sid='s'+(screwCounter++);
+      const color = pool[poolIdx++];
+      screws[sid] = {id:sid, color, panelId:pid, regionId:rid, removed:false, location:'panel'};
+      sIds.push(sid);
+    }
+    const region = regions.find(r=>r.id===rid);
+    // avoid handing an overlapping neighbor's exact plate color to this
+    // one — same-color plates sitting on top of each other made their
+    // shared edge nearly invisible (just a straight line with barely any
+    // shadow/contrast to it), reading as a clipping bug instead of an
+    // obviously-layered stack. Only the already-placed neighbors (earlier
+    // in regionOrder) have a color yet; that's enough, since by the time
+    // BOTH sides of any overlapping pair are placed, this check runs once
+    // from whichever side comes second and catches the clash either way.
+    const neighborColors = new Set();
+    (region.overlaps||[]).forEach(oid=>{
+      const oPanel = Object.values(panels).find(p=>p.regionId===oid);
+      if(oPanel) neighborColors.add(oPanel.colorSeedA);
+    });
+    let colorSeedA = pick(rng,COLOR_KEYS);
+    let csTries=0;
+    while(neighborColors.has(colorSeedA) && neighborColors.size<COLOR_KEYS.length && csTries<12){
+      colorSeedA = pick(rng,COLOR_KEYS);
+      csTries++;
+    }
+    // region.shape was already picked in regionsFromTemplate (needed
+    // earlier there so blockedByHigherZ/overlaps could use the region's
+    // REAL polygon silhouette — see shapeOverlap) — just read it here.
+    panels[pid] = {
+      id:pid, regionId:rid, screwIds:sIds, removed:false,
+      shape: region.shape, layer:0,
+      colorSeedA, baseRotDeg: region.rot||0
+    };
+    region.stack.push(pid);
+  }
+
+  return {
+    id: levelNum,
+    tier, colorList, queue: queue.slice(), holesCount: tier.holes,
+    regions, panels, screws, slots: tier.slots,
+    dependencyGraph: buildDependencyGraph(regions),
+  };
+}
+
+/* ---------- simulation core (shared by real game + solver) ---------- */
+function freshRuntime(level){
+  const panels = JSON.parse(JSON.stringify(level.panels));
+  // physical state lives directly on each panel object (persists for the
+  // whole play session, just like the logical `removed` flag already
+  // does) — PINNED (still up, possibly sagging toward whatever screws
+  // remain) / RELEASING (falling under real gravity) / GONE.
+  Object.values(panels).forEach(p=>{
+    p.physState='PINNED';
+    p.releaseOffsetX=0; p.releaseOffsetY=0; p.releaseWobble=0;
+    p.vx=0; p.vy=0; p.vrot=0;
+    p.sagAngle=0; p.sagPivotX=0; p.sagPivotY=0;
+  });
+  return {
+    panels,
+    screws: JSON.parse(JSON.stringify(level.screws)),
+    regions: level.regions.map(r=>({id:r.id, stack:r.stack.slice(), blockedByHigherZ:r.blockedByHigherZ})),
+    queue: level.queue.slice(),
+    containers: new Array(level.slots).fill(null),
+    holes: new Array(level.holesCount).fill(null),
+  };
+}
+function rtTopPanel(rt, regionId){
+  const region = rt.regions.find(r=>r.id===regionId);
+  for(let i=region.stack.length-1;i>=0;i--){
+    const pid = region.stack[i];
+    if(!rt.panels[pid].removed) return pid;
+  }
+  return null;
+}
+// a region can be entirely clear of its OWN stack yet still be covered by
+// a genuinely different, higher-z overlapping plate sitting on top of it
+// (the whole point of the cluster layout) — real clicks are already
+// blocked for free by normal DOM paint order, but the solver/power-ups/
+// stuck-detection don't have a DOM to consult, so they need this computed
+// explicitly from the same overlap data the layout itself was built from.
+function rtRegionBlocked(rt, regionId){
+  const region = rt.regions.find(r=>r.id===regionId);
+  return region.blockedByHigherZ.some(bid=>rtTopPanel(rt,bid)!==null);
+}
+function rtFillContainers(rt){
+  for(let i=0;i<rt.containers.length;i++){
+    if(rt.containers[i]===null && rt.queue.length){
+      rt.containers[i] = {color: rt.queue.shift(), count:0};
+    }
+  }
+}
+function rtAccessibleScrews(rt){
+  const out=[];
+  rt.regions.forEach(region=>{
+    if(rtRegionBlocked(rt, region.id)) return;
+    const top = rtTopPanel(rt, region.id);
+    if(!top) return;
+    rt.panels[top].screwIds.forEach(sid=>{
+      if(!rt.screws[sid].removed) out.push(sid);
+    });
+  });
+  return out;
+}
+function rtContainerIdxFor(rt, color){
+  for(let i=0;i<rt.containers.length;i++){
+    const c = rt.containers[i];
+    if(c && c.color===color && c.count<3) return i;
+  }
+  return -1;
+}
+function rtFreeHole(rt){
+  return rt.holes.findIndex(h=>h===null);
+}
+// NOTE: reaching capacity no longer auto-clears the container inline —
+// that used to happen inside this same call, so the container's dots went
+// straight from "2 filled" to "reset, new color, 0 filled" in one render
+// and the player never actually saw the completed 3/3 state. Filling and
+// resolving are now two separate steps (see rtResolveContainerMatch) so
+// the caller can show the full container and play the pack-away animation
+// BEFORE it clears — the "matched" flag tells the caller a resolve is due.
+function rtPlaceScrew(rt, sid){
+  const scr = rt.screws[sid];
+  const cIdx = rtContainerIdxFor(rt, scr.color);
+  if(cIdx!==-1){
+    rt.containers[cIdx].count++;
+    scr.location='container'; scr.removed=true;
+    return {dest:'container', containerIdx:cIdx, matched: rt.containers[cIdx].count>=3};
+  }
+  const hIdx = rtFreeHole(rt);
+  if(hIdx!==-1){
+    rt.holes[hIdx]={color:scr.color, sid};
+    scr.location='hole'; scr.removed=true;
+    return {dest:'hole', holeIdx:hIdx};
+  }
+  return null; // invalid
+}
+function rtMoveHoleToContainer(rt, holeIdx){
+  const h = rt.holes[holeIdx];
+  if(!h) return null;
+  const cIdx = rtContainerIdxFor(rt, h.color);
+  if(cIdx===-1) return null;
+  rt.containers[cIdx].count++;
+  rt.holes[holeIdx]=null;
+  return {dest:'container', containerIdx:cIdx, matched: rt.containers[cIdx].count>=3};
+}
+function rtResolveContainerMatch(rt, cIdx){
+  rt.containers[cIdx]=null;
+  rtFillContainers(rt);
+}
+function rtCheckPanelResolved(rt, panelId){
+  const p = rt.panels[panelId];
+  if(p.removed) return false;
+  if(p.screwIds.every(sid=>rt.screws[sid].removed)){
+    p.removed = true;
+    return true;
+  }
+  return false;
+}
+function rtAllClear(rt){
+  return Object.values(rt.panels).every(p=>p.removed);
+}
+function rtLegalActionsExist(rt){
+  const acc = rtAccessibleScrews(rt);
+  const holeHasSpace = rtFreeHole(rt)!==-1;
+  for(const sid of acc){
+    const scr = rt.screws[sid];
+    if(rtContainerIdxFor(rt, scr.color)!==-1) return true;
+    if(holeHasSpace) return true;
+  }
+  for(let i=0;i<rt.holes.length;i++){
+    if(rt.holes[i] && rtContainerIdxFor(rt, rt.holes[i].color)!==-1) return true;
+  }
+  return false;
+}
+
+/* Monte-Carlo solvability validation, mirrors real game rules exactly */
+function trySolve(level, maxAttempts){
+  for(let attempt=0; attempt<maxAttempts; attempt++){
+    const rng = mulberry32(attempt*7793+level.id*131);
+    const rt = freshRuntime(level);
+    rtFillContainers(rt);
+    let guard=0;
+    while(!rtAllClear(rt) && guard<5000){
+      guard++;
+      const acc = rtAccessibleScrews(rt);
+      const actions = [];
+      acc.forEach(sid=>{
+        const scr = rt.screws[sid];
+        if(rtContainerIdxFor(rt,scr.color)!==-1 || rtFreeHole(rt)!==-1){
+          actions.push({type:'panel', sid});
+        }
+      });
+      rt.holes.forEach((h,i)=>{
+        if(h && rtContainerIdxFor(rt,h.color)!==-1) actions.push({type:'hole', idx:i});
+      });
+      if(actions.length===0) break;
+      // heuristic: prefer actions that place directly into a container
+      const direct = actions.filter(a=>{
+        if(a.type==='hole') return true;
+        const scr = rt.screws[a.sid];
+        return rtContainerIdxFor(rt,scr.color)!==-1;
+      });
+      const pool = direct.length ? direct : actions;
+      const chosen = pool[Math.floor(rng()*pool.length)];
+      if(chosen.type==='panel'){
+        const res = rtPlaceScrew(rt, chosen.sid);
+        if(res && res.matched) rtResolveContainerMatch(rt, res.containerIdx);
+        const pid = rt.screws[chosen.sid].panelId;
+        rtCheckPanelResolved(rt, pid);
+      } else {
+        const res = rtMoveHoleToContainer(rt, chosen.idx);
+        if(res && res.matched) rtResolveContainerMatch(rt, res.containerIdx);
+      }
+    }
+    if(rtAllClear(rt)) return true;
+  }
+  return false;
+}
+
+// holesCount used to just be whatever the tier's fixed default was —
+// generous enough to always be solvable, but that means most levels
+// shipped with more spare capacity than the solution path ever actually
+// needed, which is real slack the "limited spare holes" constraint is
+// supposed to create. Once a level is confirmed solvable at some hole
+// count, this shrinks it back down toward the true minimum the solver
+// can still find a solution at (plus one hole of slack — a puzzle with
+// ZERO slack is one bad early click from a dead end, which reads as
+// unfair rather than tight).
+function tightenHoles(level){
+  const startingHoles = level.holesCount;
+  let minSolvable = startingHoles;
+  for(let h=startingHoles-1; h>=2; h--){
+    level.holesCount = h;
+    level.tier.holes = h;
+    if(trySolve(level, 40)){ minSolvable = h; }
+    else break;
+  }
+  level.holesCount = Math.min(startingHoles, minSolvable+1);
+  level.tier.holes = level.holesCount;
+  return level;
+}
+
+function generateValidatedLevel(levelNum){
+  let attempt=0;
+  let level=null;
+  while(attempt<10){
+    level = buildLevel(levelNum, attempt);
+    if(trySolve(level, 45)) return tightenHoles(level);
+    // bump holes and retry same structure seed
+    level.holesCount = Math.min(level.holesCount+1, 7);
+    level.tier.holes = level.holesCount;
+    if(trySolve(level, 45)) return tightenHoles(level);
+    attempt++;
+  }
+  // every quick attempt failed — this used to just hand back the last
+  // structure with holes bumped to 7 and ship it UNVALIDATED, meaning a
+  // genuinely unsolvable level could reach a real player in rare cases.
+  // Keep trying instead: push this structure to the safe max holes and
+  // retry with a much bigger solver budget, then if that still somehow
+  // fails, try fresh structures at max holes/budget too. Only after
+  // every one of those has actually been tested do we give up and ship
+  // the most generous attempt anyway (better than a hang, but by this
+  // point it's effectively unreachable in practice).
+  level.holesCount = 8;
+  level.tier.holes = 8;
+  if(trySolve(level, 400)) return tightenHoles(level);
+  for(let extra=10; extra<15; extra++){
+    const retry = buildLevel(levelNum, extra);
+    retry.holesCount = 8;
+    retry.tier.holes = 8;
+    if(trySolve(retry, 400)) return tightenHoles(retry);
+  }
+  // absolute last resort. Confirmed empirically (level 84 specifically,
+  // via extensive live testing): at the highest difficulty tiers (60
+  // screws / 10 plates) the random-greedy solver can be too weak to find
+  // a solution in any practical budget, even one that might genuinely
+  // exist — every safeguard above still failed to prove ANY structure
+  // solvable for this level number. Rather than ship a level nobody has
+  // actually confirmed beatable, fall back to the same tier shape as
+  // level ~24 (capMax 4, 8-region template, generous holes) — small
+  // enough that it validated reliably across every level tested at or
+  // below that complexity in two separate full audits — and keep trying
+  // fresh seeds at THAT safe difficulty until one is confirmed solvable.
+  // Only the color/plate/screw COUNT steps back; shape/overlap/glass
+  // presentation is unaffected.
+  const safeTier = {numColors:5, slots:3, queueLen:7, holes:7, stackDepth:1, capMax:4, templateIdx:3};
+  for(let safeSeed=0; safeSeed<20; safeSeed++){
+    const safeLevel = buildLevel(levelNum, 1000+safeSeed, safeTier);
+    if(trySolve(safeLevel, 100)) return tightenHoles(safeLevel);
+  }
+  // truly unreachable in practice — the safe tier above has never failed
+  // in testing — but return the most generous attempt rather than throw.
+  return level;
+}
+
+const levelCache = {};
+function getLevel(levelNum){
+  if(!levelCache[levelNum]) levelCache[levelNum] = generateValidatedLevel(levelNum);
+  return levelCache[levelNum];
+}
+
+/* ============================================================
+   AUDIO (synthesized, no external assets)
+   ============================================================ */
+const Audio_ = (function(){
+  let ctx=null;
+  function ac(){ if(!ctx) ctx = new (window.AudioContext||window.webkitAudioContext)(); return ctx; }
+  function tone(freq, dur, type, vol, delay){
+    if(!Save.data.soundOn) return;
+    const c = ac(); const t0 = c.currentTime+(delay||0);
+    const osc = c.createOscillator(); const gain = c.createGain();
+    osc.type = type||'sine'; osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(vol||0.14, t0+0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+    osc.connect(gain); gain.connect(c.destination);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  function noiseBurst(dur, vol){
+    if(!Save.data.soundOn) return;
+    const c = ac(); const bufferSize = c.sampleRate*dur;
+    const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++) data[i]=(Math.random()*2-1)*(1-i/bufferSize);
+    const src = c.createBufferSource(); src.buffer=buffer;
+    const gain = c.createGain(); gain.gain.value = vol||0.1;
+    const filter = c.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=900;
+    src.connect(filter); filter.connect(gain); gain.connect(c.destination);
+    src.start();
+  }
+  return {
+    click(){ tone(720,0.06,'square',0.06); },
+    unscrew(){ tone(340,0.18,'triangle',0.08); tone(280,0.14,'triangle',0.05,0.06); },
+    place(){ tone(520,0.09,'sine',0.12); },
+    placeHole(){ tone(400,0.09,'sine',0.09); },
+    invalid(){ tone(140,0.18,'sawtooth',0.09); },
+    complete(){ [523,659,784].forEach((f,i)=>tone(f,0.22,'triangle',0.12,i*0.07)); },
+    panelFall(){ noiseBurst(0.25,0.08); tone(180,0.2,'sine',0.07,0.03); },
+    win(){ [523,659,784,1046].forEach((f,i)=>tone(f,0.3,'triangle',0.13,i*0.09)); },
+    lose(){ tone(220,0.35,'sawtooth',0.1); tone(160,0.4,'sawtooth',0.08,0.1); }
+  };
+})();
+
+// every top-rated game in this genre leans hard on haptics ("vibration on
+// every move") alongside sound for that satisfying-unscrew feel — this
+// was completely missing before. Same event names as Audio_ so call sites
+// fire both together; navigator.vibrate doesn't exist on iOS Safari at
+// all, so this silently no-ops there instead of throwing.
+const Haptics = (function(){
+  function buzz(pattern){
+    if(!Save.data.hapticsOn) return;
+    if(!navigator.vibrate) return;
+    try{ navigator.vibrate(pattern); }catch(e){}
+  }
+  return {
+    click(){ buzz(8); },
+    unscrew(){ buzz(12); },
+    place(){ buzz(10); },
+    placeHole(){ buzz(10); },
+    invalid(){ buzz([10,40,10]); },
+    complete(){ buzz([15,30,15,30,25]); },
+    panelFall(){ buzz(30); },
+    win(){ buzz([20,40,20,40,20,40,60]); },
+    lose(){ buzz(80); }
+  };
+})();
+
+/* ============================================================
+   SAVE SYSTEM
+   ============================================================ */
+const Save = {
+  data:null,
+  load(){
+    let raw=null;
+    try{ raw = localStorage.getItem('screwSortSave'); }catch(e){}
+    if(raw){
+      try{ this.data = JSON.parse(raw); }catch(e){ this.data=null; }
+    }
+    if(!this.data){
+      this.data = {
+        unlockedLevel:1,
+        completed:{},
+        powerUps:{drill:2},
+        soundOn:true,
+        hapticsOn:true
+      };
+    }
+    // a save from before the vibration toggle existed won't have this key —
+    // default it on rather than leaving it undefined (which Haptics would
+    // read as falsy and silently never vibrate for existing players).
+    if(this.data.hapticsOn===undefined) this.data.hapticsOn = true;
+  },
+  persist(){
+    try{ localStorage.setItem('screwSortSave', JSON.stringify(this.data)); }catch(e){}
+  },
+  reset(){
+    this.data = {unlockedLevel:1, completed:{}, powerUps:{drill:2}, soundOn:true, hapticsOn:true};
+    this.persist();
+  }
+};
+Save.load();
+
+/* ============================================================
+   PLATE PHYSICS — real gravity fall + continuous "sag toward whatever
+   screws still remain" droop, ported from the same approach used
+   elsewhere in this project (per-frame velocity integration, not a
+   fixed-duration CSS animation). Plate-local screw offsets (dx,dy from
+   Render.screwSlotOffsets) are already in the plate's own coordinate
+   space, so sag/pivot math needs no world-position lookup at all.
+   ============================================================ */
+const GRAVITY = 1500; // px/s^2
+
+// pivots around the centroid of whatever screws are STILL seated, tilts
+// toward the centroid of whatever screws are gone — a plate missing its
+// left-side screws leans left, not a fixed universal angle.
+function computePanelSagTarget(p){
+  const offsets = Render.screwSlotOffsets(p.screwIds.length, p.shape, p.id);
+  let lockedX=0,lockedY=0,lockedN=0, freeX=0,freeY=0,freeN=0;
+  p.screwIds.forEach((sid,i)=>{
+    const scr = Game.rt.screws[sid];
+    const {dx,dy} = offsets[i];
+    if(scr && !scr.removed){ lockedX+=dx; lockedY+=dy; lockedN++; }
+    else { freeX+=dx; freeY+=dy; freeN++; }
+  });
+  if(lockedN===0 || freeN===0) return null; // fully pinned, or fully free (real fall takes over)
+  const pivotX=lockedX/lockedN, pivotY=lockedY/lockedN;
+  const fx=freeX/freeN, fy=freeY/freeN;
+  const ddx=fx-pivotX, ddy=fy-pivotY;
+  const maxSag=0.3; // ~17 degrees at most, when every screw but the pivot is gone
+  const mag=maxSag*(freeN/p.screwIds.length);
+  const eps=0.05;
+  const yPlus = pivotY + (ddx*Math.sin(eps)+ddy*Math.cos(eps));
+  const yMinus = pivotY + (ddx*Math.sin(-eps)+ddy*Math.cos(-eps));
+  const dir = yPlus>yMinus ? 1 : -1;
+  return {angle:dir*mag, pivotX, pivotY};
+}
+function updatePanelSag(dt){
+  if(!Game.rt || Game.status==='paused') return;
+  for(const p of Object.values(Game.rt.panels)){
+    if(p.physState!=='PINNED') continue;
+    const target = computePanelSagTarget(p);
+    const targetAngle = target ? target.angle : 0;
+    if(target){ p.sagPivotX=target.pivotX; p.sagPivotY=target.pivotY; }
+    p.sagAngle += (targetAngle-p.sagAngle)*Math.min(1,dt*5);
+    const el = document.querySelector('.panel[data-panel="'+p.id+'"]');
+    if(!el) continue;
+    el.style.transformOrigin = `calc(50% + ${p.sagPivotX}%) calc(50% + ${p.sagPivotY}%)`;
+    // composed with the plate's own resting rotation (baseRotDeg, from
+    // the generated plate's `rot` — see generateProceduralPlates) rather
+    // than replacing it: a rotated bar plate should sag AROUND its own tilted resting
+    // angle, not snap back to 0deg the instant this runs (which happens
+    // every frame for every pinned panel).
+    el.style.transform = `rotate(${(p.baseRotDeg||0) + p.sagAngle*57.29578}deg)`;
+  }
+}
+// called once a plate's last screw is gone — real gravity takes over from
+// wherever it currently is (inherits its sag angle as the starting kick
+// direction, so the fall reads as a continuation, not a restart).
+function releasePlate(pid, regionId){
+  const p = Game.rt.panels[pid];
+  if(!p || p.physState!=='PINNED') return;
+  p.physState='RELEASING';
+  p.fallRegionId = regionId;
+  p.vx = Math.sin(p.sagAngle)*90 + (Math.random()-0.5)*110;
+  p.vy = -60-Math.random()*50; // a small upward pop before gravity wins
+  p.vrot = (Math.random()-0.5)*6;
+  const el = document.querySelector('.panel[data-panel="'+pid+'"]');
+  if(el) el.style.transformOrigin = '50% 50%';
+}
+function updatePanelPhysics(dt){
+  if(!Game.rt || Game.status==='paused') return;
+  const exitY = (($('#board-wrap')||{}).getBoundingClientRect ? $('#board-wrap').getBoundingClientRect().height : 600) + 160;
+  for(const p of Object.values(Game.rt.panels)){
+    if(p.physState!=='RELEASING') continue;
+    p.vy += GRAVITY*dt;
+    p.releaseOffsetX += p.vx*dt;
+    p.releaseOffsetY += p.vy*dt;
+    p.releaseWobble += p.vrot*dt;
+    const el = document.querySelector('.panel[data-panel="'+p.id+'"]');
+    // baseRotDeg composed in here too (see updatePanelSag) so a rotated
+    // bar keeps tumbling from its own tilted angle instead of visibly
+    // snapping to 0deg the instant it's released.
+    if(el) el.style.transform = `translate(${p.releaseOffsetX}px, ${p.releaseOffsetY}px) rotate(${(p.baseRotDeg||0) + p.releaseWobble*57.29578}deg)`;
+    if(p.releaseOffsetY > exitY){
+      p.physState='GONE';
+      const rid = p.fallRegionId;
+      if(rid) Render.updatePanelDom(rid);
+    }
+  }
+}
+let physicsLoopStarted=false;
+function ensurePhysicsLoop(){
+  if(physicsLoopStarted) return;
+  physicsLoopStarted=true;
+  let last=performance.now();
+  const step=(now)=>{
+    try{
+      const dt=Math.min(0.05,(now-last)/1000); last=now;
+      updatePanelSag(dt);
+      updatePanelPhysics(dt);
+    }catch(err){ console.error('physics frame error', err); }
+    finally{ requestAnimationFrame(step); }
+  };
+  requestAnimationFrame(step);
+}
+
+/* ============================================================
+   GAME (runtime state + rendering)
+   ============================================================ */
+const Game = {
+  level:null,
+  rt:null,
+  moves:0,
+  status:'idle', // playing, won, lost
+  locked:false,
+  elCache:{},
+
+  start(levelNum){
+    this.level = getLevel(levelNum);
+    this.rt = freshRuntime(this.level);
+    rtFillContainers(this.rt);
+    this.moves = 0;
+    this.status = 'playing';
+    this.locked = false;
+    this.render(true);
+    hideOverlays();
+    $('#hud-level-num').textContent = 'LEVEL '+levelNum;
+    $('#hud-moves').textContent = '0 moves';
+    showScreen('screen-game');
+    Render.renderTools();
+    ensurePhysicsLoop();
+  },
+
+  restart(){ this.start(this.level.id); },
+
+  // leaving to the menu THROWS AWAY every move made so far — fine to do
+  // silently on a fresh level (nothing to lose yet), but firing it by
+  // accident mid-attempt is exactly the kind of one-tap data loss worth
+  // a confirm for. Only prompts once real progress (moves>0) actually
+  // exists. This is now the ONE way out of a level (the pause overlay's
+  // separate Restart/Main Menu buttons were removed as redundant with
+  // the HUD back arrow), so it's wired to the back button below.
+  confirmGoToMenu(){
+    if(this.moves>0){
+      showConfirm('Return to the main menu? Your current progress will be lost.', ()=>{ hideOverlays(); showScreen('screen-menu'); });
+    } else {
+      hideOverlays(); showScreen('screen-menu');
+    }
+  },
+
+  onScrewClick(sid){
+    if(this.status!=='playing' || this.locked) return;
+    const scr = this.rt.screws[sid];
+    if(!scr || scr.removed) return;
+    const top = rtTopPanel(this.rt, scr.regionId);
+    if(top !== scr.panelId){ Render.shakeScrew(sid); return; } // locked/hidden
+    // NOTE: deliberately NOT re-checking rtRegionBlocked here. That check
+    // is a rectangle approximation of each plate's real clip-path shape,
+    // used because the solver/power-ups have no DOM to consult — it's
+    // intentionally conservative there. But applying that same
+    // approximation to a REAL click is wrong: the actual click already
+    // went through genuine browser hit-testing against the real shapes
+    // (a higher plate's solid shape physically intercepts the click if
+    // it truly covers this point), which is strictly more accurate than
+    // the rectangle math. Re-checking here rejected clicks the rectangle
+    // called "blocked" even when the real shape had a gap there and the
+    // click legitimately landed on this screw — confirmed as a real bug,
+    // not just theoretical, via direct testing.
+    const cIdxDirect = rtContainerIdxFor(this.rt, scr.color);
+    const holeAvail = rtFreeHole(this.rt)!==-1;
+    if(cIdxDirect===-1 && !holeAvail){
+      Render.shakeScrew(sid); Audio_.invalid(); Haptics.invalid();
+      return;
+    }
+    this.locked = true;
+    Audio_.unscrew(); Haptics.unscrew();
+    // grab the on-screen element + a destination target BEFORE mutating
+    // state or re-rendering anything, so the flight starts/ends at exactly
+    // what the player is currently looking at.
+    const screwEl = document.querySelector('.screw[data-sid="'+sid+'"]');
+    const result = rtPlaceScrew(this.rt, sid);
+    this.moves++;
+    $('#hud-moves').textContent = this.moves+' moves';
+    const destEl = result.dest==='container'
+      ? containerSlotTarget(result.containerIdx)
+      : $('#holes-row').children[result.holeIdx];
+    const pid = scr.panelId;
+    Render.launchBoltFlight(screwEl, destEl, COLORS[scr.color].hex, result.dest, ()=>{
+      const resolved = rtCheckPanelResolved(this.rt, pid);
+      if(resolved){
+        Audio_.panelFall(); Haptics.panelFall();
+        releasePlate(pid, scr.regionId);
+      }
+      // if not resolved, nothing else to do here — updatePanelSag (running
+      // every frame already) picks up the new screw state on its own and
+      // eases the plate toward whatever lean is now correct.
+      Render.refreshHoles();
+      this.finishContainerUpdate(result);
+    });
+    // reveal the empty hole the instant the bolt leaves — launchBoltFlight
+    // has already hidden fromEl + captured its start position synchronously
+    // above, so swapping it for a hole-slot now is safe and makes the
+    // socket visible for the whole flight, not just after it lands.
+    Render.revealHole(pid, sid);
+  },
+
+  onHoleClick(holeIdx){
+    if(this.status!=='playing' || this.locked) return;
+    const h = this.rt.holes[holeIdx];
+    if(!h) return;
+    const cIdx = rtContainerIdxFor(this.rt, h.color);
+    if(cIdx===-1){ Render.shakeHole(holeIdx); Audio_.invalid(); Haptics.invalid(); return; }
+    this.locked = true;
+    // fromEl for launchBoltFlight is the BOLT itself (.hole .body), not
+    // the outer .hole socket div — launchBoltFlight hides whatever
+    // element it's given for the whole ~420ms flight, and the outer
+    // .hole div also carries the socket's dark ring/housing look. Hiding
+    // that too made the entire hole blink out to bare background for the
+    // whole flight instead of immediately reading as "bolt just left,
+    // empty socket left behind" (which is what a bare .hole with no
+    // .body child already renders as, matching the on-panel case's
+    // instant Render.revealHole swap).
+    const holeEl = document.querySelectorAll('.hole')[holeIdx].querySelector('.body');
+    const result = rtMoveHoleToContainer(this.rt, holeIdx);
+    const destEl = containerSlotTarget(cIdx);
+    Render.launchBoltFlight(holeEl, destEl, COLORS[h.color].hex, 'container', ()=>{
+      Render.refreshHoles();
+      this.finishContainerUpdate(result);
+    });
+  },
+
+  // shows the just-filled container (so the player actually sees 3/3
+  // before it disappears), then — if that fill completed a match — sends
+  // it out UP and off, and only once it's fully gone brings the next one
+  // in UP from below to take its place (sequential, not simultaneous).
+  finishContainerUpdate(result){
+    Render.refreshContainers();
+    if(result && result.dest==='container' && result.matched){
+      Render.exitContainerUp(result.containerIdx, ()=>{
+        rtResolveContainerMatch(this.rt, result.containerIdx);
+        Render.refreshContainers({enterIdx: result.containerIdx});
+        this.autoDrainHoles(()=>{
+          this.locked = false;
+          this.postMoveCheck();
+        });
+      });
+    } else {
+      this.autoDrainHoles(()=>{
+        this.locked = false;
+        this.postMoveCheck();
+      });
+    }
+  },
+
+  // a screw only ever parks in the spare-holes row because no matching
+  // container existed AT THAT MOMENT — it was always headed for that
+  // color's case, just delayed. Every time a container's color changes
+  // (a match resolves and the next queued color cycles in), re-check the
+  // holes row and auto-fly any now-matching bolt straight into its case,
+  // same flight animation as a manual click, no extra tap needed. Chains
+  // through cascades (one auto-fill can itself complete another match,
+  // which cycles in yet another color, which may free up another hole).
+  autoDrainHoles(cb){
+    let hIdx=-1;
+    for(let i=0;i<this.rt.holes.length;i++){
+      const h = this.rt.holes[i];
+      if(h && rtContainerIdxFor(this.rt, h.color)!==-1){ hIdx=i; break; }
+    }
+    if(hIdx===-1){ cb(); return; }
+    const h = this.rt.holes[hIdx];
+    const cIdx = rtContainerIdxFor(this.rt, h.color);
+    // same reasoning as onHoleClick: fly the .body bolt itself, not the
+    // outer .hole socket, so the ring/housing stays visible (correctly
+    // reading as "now empty") for the whole flight instead of blinking
+    // out to bare background.
+    const holeEl = document.querySelectorAll('.hole')[hIdx].querySelector('.body');
+    const destEl = containerSlotTarget(cIdx);
+    const result = rtMoveHoleToContainer(this.rt, hIdx);
+    Render.launchBoltFlight(holeEl, destEl, COLORS[h.color].hex, 'container', ()=>{
+      Render.refreshHoles();
+      Render.refreshContainers();
+      if(result && result.matched){
+        Render.exitContainerUp(result.containerIdx, ()=>{
+          rtResolveContainerMatch(this.rt, result.containerIdx);
+          Render.refreshContainers({enterIdx: result.containerIdx});
+          this.autoDrainHoles(cb);
+        });
+      } else {
+        this.autoDrainHoles(cb);
+      }
+    });
+  },
+
+  postMoveCheck(){
+    if(rtAllClear(this.rt)){ this.win(); return; }
+    if(!rtLegalActionsExist(this.rt)){ this.lose(); return; }
+  },
+
+  win(){
+    this.status='won';
+    Audio_.win(); Haptics.win();
+    const key = 'L'+this.level.id;
+    const prevBest = Save.data.completed[key] ? Save.data.completed[key].bestMoves : null;
+    const best = prevBest===null ? this.moves : Math.min(prevBest, this.moves);
+    Save.data.completed[key] = {bestMoves:best};
+    if(Save.data.unlockedLevel <= this.level.id) Save.data.unlockedLevel = this.level.id+1;
+    Save.persist();
+    $('#win-moves').textContent = this.moves;
+    $('#win-best').textContent = best;
+    setTimeout(()=>{ $('#overlay-win').classList.add('show'); }, 380);
+  },
+
+  lose(){
+    this.status='lost';
+    Audio_.lose(); Haptics.lose();
+    setTimeout(()=>{ $('#overlay-fail').classList.add('show'); }, 200);
+  },
+
+  /* ---------- power-ups ---------- */
+  useDrill(){
+    if(this.status!=='playing'||this.locked) return;
+    if(Save.data.powerUps.drill<=0) return;
+    this.rt.holes.push(null);
+    Save.data.powerUps.drill--; Save.persist();
+    Audio_.place(); Haptics.place();
+    Render.refreshHoles();
+    Render.renderTools();
+  },
+
+  /* ---------- pause ---------- */
+  pause(){
+    if(this.status!=='playing') return;
+    this.status='paused';
+    $('#overlay-pause').classList.add('show');
+  },
+  resume(){
+    if(this.status!=='paused') return;
+    this.status='playing';
+    $('#overlay-pause').classList.remove('show');
+  },
+
+  render(full){ Render.full(); },
+};
+
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+const Render = {
+  full(){
+    const board = $('#board');
+    board.innerHTML='';
+    // Region x/y/w/h (from generateProceduralPlates) are plain 0-100
+    // numbers on an assumed roughly-square board (e.g. w:36,h:34 reads
+    // as "nearly square") — but width% is relative to the board's actual WIDTH
+    // while height% is relative to its actual HEIGHT, and the real
+    // board is portrait (much taller than wide). Applied verbatim, that
+    // turned every region into a narrow, elongated slab (confirmed:
+    // w:36,h:34 rendered as 165x224px, not anywhere near square), which
+    // every shape's border-radius/clip-path math assumes it won't be —
+    // read as the plate's edge being flatly "cut" rather than a real
+    // card. Scaling height by the board's own width/height ratio
+    // corrects that distortion while leaving width completely
+    // untouched, so every region still uses exactly the width its
+    // template entry specifies (never shrinks to "fix" a shape) — only
+    // its height is corrected, around its original vertical center so
+    // the hand-tuned cluster layout doesn't shift.
+    const boardRect = $('#board-wrap').getBoundingClientRect();
+    const hCorrection = boardRect.height>0 ? (boardRect.width/boardRect.height) : 1;
+    Game.level.regions.forEach(region=>{
+      const rDiv = document.createElement('div');
+      rDiv.className='region';
+      rDiv.id='region-'+region.id;
+      const correctedH = region.h*hCorrection;
+      const topAdjust = (region.h-correctedH)/2;
+      rDiv.style.left=region.x+'%';
+      rDiv.style.top=(region.y+topAdjust)+'%';
+      rDiv.style.width=region.w+'%';
+      rDiv.style.height=correctedH+'%';
+      // a higher-z plate slot must actually paint (and hit-test) on top of
+      // whatever it overlaps — this is what makes "clear the plate on top
+      // before you can reach what's under it" work for free via normal
+      // browser stacking, matching rtRegionBlocked's own z-based logic.
+      rDiv.style.zIndex = region.z+1;
+      board.appendChild(rDiv);
+      this.updatePanelDom(region.id);
+    });
+    this.refreshContainers({initial:true});
+    this.refreshHoles();
+  },
+
+  // fixed local layout per screw count — every slot has a set spot on the
+  // plate so pulling one screw leaves a real empty hole exactly where it
+  // was instead of the rest sliding over. Offsets are PERCENTAGES of the
+  // plate's own box (not fixed px) — a fixed px spread looked fine on a
+  // small plate and absurdly cramped/off-centre on a big one, since every
+  // plate size uses the exact same tiny gap regardless of how much room
+  // it actually has. Percentages scale with whatever this specific
+  // plate's real rendered size is.
+  // wide shapes (rect/round/bar) actually read fine as a straight row;
+  // anything else (diamond/hex/star/pentagon/circle) got forced into that
+  // same row regardless of its own silhouette, which is why every plate
+  // looked identical no matter its shape — those now cluster around the
+  // shape's own centroid instead. `seedStr` (the panel id) adds a small
+  // deterministic per-plate jitter so same-shape/same-count plates don't
+  // all land on the exact same spots either — stable across re-renders
+  // (same id -> same jitter) but different from plate to plate.
+  screwSlotOffsets(n, shape, seedStr){
+    const linear = shape==='rect' || shape==='round' || shape==='bar';
+    let base;
+    // L and T are real brackets (see the CSS clip-path), not a generic
+    // box — a center cluster or ring (what every other shape below
+    // falls back to) would land points in the NOTCH between their arms,
+    // outside the shape's actual solid silhouette (the exact bug found
+    // on star panels earlier in this project: a screw floating in empty
+    // space where the plate isn't). These are hand-placed inside each
+    // arm instead, ordered so any prefix (n screws) alternates between
+    // both arms for a spread instead of piling onto just one.
+    // capMax never exceeds 6 (see tierFor), so these pools never run out.
+    if(shape==='l'){
+      const L_ANCHORS = [{dx:-27,dy:-28},{dx:25,dy:30},{dx:-27,dy:10},{dx:-10,dy:30},{dx:-27,dy:-8},{dx:35,dy:32}];
+      base = L_ANCHORS.slice(0, Math.max(1,n));
+    } else if(shape==='t'){
+      const T_ANCHORS = [{dx:-30,dy:-28},{dx:0,dy:20},{dx:30,dy:-28},{dx:0,dy:-2},{dx:-8,dy:35},{dx:0,dy:-28}];
+      base = T_ANCHORS.slice(0, Math.max(1,n));
+    } else if(n<=1) base=[{dx:0,dy:0}];
+    else if(n===2){
+      base = linear ? [{dx:-19,dy:0},{dx:19,dy:0}] : [{dx:-15,dy:-11},{dx:15,dy:11}];
+    } else if(n===3){
+      base = linear ? [{dx:-28,dy:0},{dx:0,dy:0},{dx:28,dy:0}]
+                     : [{dx:0,dy:-17},{dx:-17,dy:13},{dx:17,dy:13}];
+    } else if(n===4){
+      base = [{dx:-19,dy:-19},{dx:19,dy:-19},{dx:-19,dy:19},{dx:19,dy:19}];
+    } else {
+      // n>=5 — capMax can now reach higher than 4 at hard levels (see
+      // tierFor), and this branch used to ALWAYS return exactly 4 offsets
+      // no matter how big n actually was. panelHtml/computePanelSagTarget
+      // both index this array by screw position (offsets[i]), so a 5th+
+      // screw read `undefined` and threw ("Cannot destructure property
+      // 'dx' of undefined") — confirmed live: level 35 crashed Render.full
+      // entirely (zero panels reached the DOM) and spammed the physics
+      // loop's error handler every frame after. A ring layout scales to
+      // any count instead of a fixed 4-point cluster.
+      const ringR = n<=6 ? 23 : 27;
+      base = [];
+      for(let i=0;i<n;i++){
+        const angle = (Math.PI*2*i/n) - Math.PI/2;
+        base.push({dx:Math.cos(angle)*ringR, dy:Math.sin(angle)*ringR});
+      }
+    }
+    if(!seedStr) return base;
+    let h=0; for(let i=0;i<seedStr.length;i++) h=(h*31+seedStr.charCodeAt(i))>>>0;
+    const rnd=(i)=>{ const x=Math.sin(h+i*97.13)*43758.5453; return x-Math.floor(x); };
+    return base.map((o,i)=>({ dx:o.dx+(rnd(i)-0.5)*8, dy:o.dy+(rnd(i+50)-0.5)*8 }));
+  },
+  panelHtml(panelId){
+    const p = Game.rt.panels[panelId];
+    const offsets = this.screwSlotOffsets(p.screwIds.length, p.shape, p.id);
+    const screwsHtml = p.screwIds.map((sid,i)=>{
+      const scr = Game.rt.screws[sid];
+      const {dx,dy} = offsets[i];
+      const pos = `left:calc(50% + ${dx}%); top:calc(50% + ${dy}%);`;
+      if(scr.removed) return `<div class="hole-slot" style="${pos}"></div>`;
+      const c = COLORS[scr.color];
+      return `<div class="screw" data-sid="${sid}" style="${pos}--sc:${c.hex}"><div class="body"><div class="slot"></div></div></div>`;
+    }).join('');
+    // colorSeedA was already being generated per panel back in buildLevel
+    // but never actually read anywhere — every plate rendered with the
+    // same fixed dark grey regardless. This is the actual fix: each
+    // plate gets its own vivid base color (light/dark shades of it for
+    // the face gradient), matching the reference's colorful, varied
+    // plates instead of a uniform dark steel look.
+    const base = (COLORS[p.colorSeedA] || COLORS.blue).hex;
+    const c1 = shadeColor(base, 30);
+    const c2 = shadeColor(base, -40);
+    return `<div class="panel" data-shape="${p.shape}" data-panel="${panelId}" style="--panel-c1:${c1};--panel-c2:${c2};">
+      <div class="panel-face"></div>
+      <div class="screws-holder">${screwsHtml}</div>
+    </div>`;
+  },
+
+  updatePanelDom(regionId){
+    const rDiv = $('#region-'+regionId);
+    if(!rDiv) return;
+    const topId = rtTopPanel(Game.rt, regionId);
+    rDiv.innerHTML = topId ? this.panelHtml(topId) : '';
+    if(topId){
+      rDiv.querySelectorAll('.screw').forEach(el=>{
+        el.addEventListener('click', ()=>Game.onScrewClick(el.dataset.sid));
+      });
+    }
+  },
+
+  // surgically swaps ONE screw slot for an empty hole-slot, at the exact
+  // same position, without rebuilding the rest of the panel — a full
+  // updatePanelDom() rebuild would replace the whole .panel element,
+  // which would only cost the sag loop a single frame of flicker (it
+  // reapplies every frame regardless) but there's no reason to pay even
+  // that when a targeted swap is this simple.
+  revealHole(panelId, sid){
+    const el = document.querySelector('.panel[data-panel="'+panelId+'"] .screw[data-sid="'+sid+'"]');
+    if(!el) return;
+    const hole = document.createElement('div');
+    hole.className = 'hole-slot';
+    hole.style.left = el.style.left;
+    hole.style.top = el.style.top;
+    el.replaceWith(hole);
+  },
+
+  shakeScrew(sid){
+    const el = document.querySelector('.screw[data-sid="'+sid+'"]');
+    if(!el) return;
+    el.classList.add('shake');
+    Audio_.invalid(); Haptics.invalid();
+    setTimeout(()=>el.classList.remove('shake'), 340);
+  },
+  shakeHole(idx){
+    const el = document.querySelectorAll('.hole')[idx];
+    if(!el) return;
+    el.classList.add('shake');
+    setTimeout(()=>el.classList.remove('shake'), 340);
+  },
+
+  // opts: {initial:true} — whole row drops down into place at level load;
+  // {enterIdx:N} — just that one container slides up into place from
+  // below (the spot the previous, just-exited container used to occupy).
+  refreshContainers(opts){
+    opts = opts || {};
+    const row = $('#containers-row');
+    // rebuilding innerHTML each call loses per-dot animation state, so the
+    // "just arrived" pop and the container glow are decided by comparing
+    // against what was actually on screen last render, not just the count.
+    const prevCounts = this._prevContainerCounts || [];
+    const prevColors = this._prevContainerColors || [];
+    const counts=[], colorsArr=[];
+    row.innerHTML='';
+    Game.rt.containers.forEach((c,i)=>{
+      const div = document.createElement('div');
+      let cls = 'container-slot'+(c?'':' empty');
+      if(opts.initial) cls += ' enter-down';
+      else if(i===opts.enterIdx) cls += ' enter-up';
+      div.className = cls;
+      if(opts.initial) div.style.animationDelay = (i*70)+'ms';
+      counts.push(c?c.count:0); colorsArr.push(c?c.color:null);
+      if(c){
+        const col = COLORS[c.color];
+        const sameAsBefore = prevColors[i]===c.color;
+        div.style.setProperty('--cc', col.hex);
+        let dots='';
+        for(let d=0; d<3; d++){
+          const filled = d<c.count;
+          const justArrived = filled && sameAsBefore && d>=(prevCounts[i]||0);
+          dots += `<div class="c-dot ${filled?'filled':''} ${justArrived?'pop':''}"></div>`;
+        }
+        div.innerHTML = `<div class="c-dots">${dots}</div>`;
+        if(sameAsBefore && c.count>(prevCounts[i]||0)) div.classList.add('pulse');
+      } else {
+        div.innerHTML = `<div class="c-dots"><div class="c-dot"></div><div class="c-dot"></div><div class="c-dot"></div></div>`;
+      }
+      row.appendChild(div);
+    });
+    this._prevContainerCounts = counts;
+    this._prevContainerColors = colorsArr;
+  },
+
+  // completion reel, exit half: a quick celebratory glow-pop + spark burst
+  // (the "yes, done!" beat), THEN the container slides straight UP and
+  // off. The caller waits for the whole thing before clearing/refilling
+  // and bringing the next one in (see Game.finishContainerUpdate) —
+  // sequential, not simultaneous.
+  exitContainerUp(idx, cb){
+    const row = $('#containers-row');
+    const div = row.children[idx];
+    if(!div){ cb(); return; }
+    Audio_.complete(); Haptics.complete();
+    const cc = getComputedStyle(div).getPropertyValue('--cc').trim() || '#e8b23e';
+    div.classList.add('celebrate');
+    this.burstSparks(div, cc);
+    setTimeout(()=>{
+      div.classList.remove('celebrate');
+      div.classList.add('exit-up');
+      setTimeout(cb, 320);
+    }, 190);
+  },
+  burstSparks(el, colorHex){
+    const r = el.getBoundingClientRect();
+    const cx = r.left+r.width/2, cy = r.top+r.height/2;
+    const layer = $('#flylayer');
+    for(let i=0;i<8;i++){
+      const ang = (i/8)*Math.PI*2 + Math.random()*0.35;
+      const dist = 28+Math.random()*20;
+      const spark = document.createElement('div');
+      spark.className = 'spark';
+      spark.style.setProperty('--sc', colorHex);
+      spark.style.left = (cx-3)+'px'; spark.style.top = (cy-3)+'px';
+      spark.style.transition = 'transform .4s ease-out, opacity .4s ease-out';
+      layer.appendChild(spark);
+      requestAnimationFrame(()=>{
+        spark.style.transform = `translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px) scale(0.3)`;
+        spark.style.opacity = '0';
+      });
+      setTimeout(()=>spark.remove(), 430);
+    }
+  },
+
+  refreshHoles(){
+    const row = $('#holes-row');
+    row.innerHTML='';
+    Game.rt.holes.forEach((h,i)=>{
+      const div = document.createElement('div');
+      div.className = 'hole'+(h?'':' free');
+      if(h){
+        const col = COLORS[h.color];
+        div.innerHTML = `<div class="body" style="--sc:${col.hex}"></div>`;
+        div.addEventListener('click', ()=>Game.onHoleClick(i));
+      }
+      row.appendChild(div);
+    });
+  },
+
+  renderTools(){
+    $('#tool-drill .t-count').textContent = Save.data.powerUps.drill;
+  },
+
+  // real travel: a bolt-styled ghost flies from the source element to the
+  // destination along an arc, driven frame-by-frame (no CSS-transition
+  // straight line, no external animation library — a small hand-rolled
+  // quadratic bezier, distinct from webgl_version.html's GSAP-timeline
+  // version of the same idea, and using its own bolt look rather than
+  // puzzle-lite.html's canvas-drawn one).
+  launchBoltFlight(fromEl, destEl, colorHex, destKind, cb){
+    if(!fromEl || !destEl){ cb(); return; }
+    fromEl.style.visibility='hidden'; // exists only as the flying ghost from here on — no dual-rendering
+    const fr = fromEl.getBoundingClientRect();
+    const tr = destEl.getBoundingClientRect();
+    const size = 28;
+    const startX=fr.left+fr.width/2, startY=fr.top+fr.height/2;
+    const endX=tr.left+tr.width/2, endY=tr.top+tr.height/2;
+    const midX=(startX+endX)/2, midY=Math.min(startY,endY)-64;
+    const ghost=document.createElement('div');
+    ghost.className='flying-bolt';
+    ghost.style.width=size+'px'; ghost.style.height=size+'px';
+    ghost.style.setProperty('--sc', colorHex);
+    ghost.innerHTML='<div class="fb-cross"></div>';
+    $('#flylayer').appendChild(ghost);
+    const t0=performance.now(), dur=420;
+    function frame(now){
+      const t=Math.min(1,(now-t0)/dur);
+      const e=t<0.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2; // hand-rolled ease-in-out-quad
+      const x=(1-e)*(1-e)*startX+2*(1-e)*e*midX+e*e*endX;
+      const y=(1-e)*(1-e)*startY+2*(1-e)*e*midY+e*e*endY;
+      ghost.style.transform=`translate(${x-size/2}px, ${y-size/2}px) scale(${1-t*0.35}) rotate(${t*280}deg)`;
+      if(t<1) requestAnimationFrame(frame);
+      else {
+        ghost.remove();
+        if(destKind==='hole'){ Audio_.placeHole(); Haptics.placeHole(); }
+        else { Audio_.place(); Haptics.place(); }
+        cb();
+      }
+    }
+    requestAnimationFrame(frame);
+  },
+};
+
+function shadeColor(hex, percent){
+  const num = parseInt(hex.replace('#',''),16);
+  let r=(num>>16)+percent, g=((num>>8)&0xff)+percent, b=(num&0xff)+percent;
+  r=Math.max(Math.min(255,r),0); g=Math.max(Math.min(255,g),0); b=Math.max(Math.min(255,b),0);
+  return '#'+(1<<24|r<<16|g<<8|b).toString(16).slice(1);
+}
+
+/* ============================================================
+   UI GLUE
+   ============================================================ */
+function $(sel){ return document.querySelector(sel); }
+// the flight ghost needs to land on the SPECIFIC dot it's about to fill,
+// not just the container's overall center — flying to the container div
+// itself visually lands near the middle dot (that's the pill's actual
+// center), then the very next render snaps a new dot into the correct
+// (often first) slot instead, reading as a jarring last-second jump.
+// rtPlaceScrew/rtMoveHoleToContainer already increment count by the time
+// this is called, so count-1 is exactly the slot about to be filled, and
+// that dot element already exists in the DOM (still empty) at the right
+// on-screen position from the last render.
+function containerSlotTarget(containerIdx){
+  const div = $('#containers-row').children[containerIdx];
+  if(!div) return null;
+  const c = Game.rt.containers[containerIdx];
+  const dots = div.querySelectorAll('.c-dot');
+  const idx = c ? Math.max(0, c.count-1) : 0;
+  return dots[idx] || div;
+}
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  $('#'+id).classList.remove('hidden');
+}
+function hideOverlays(){
+  $('#overlay-win').classList.remove('show');
+  $('#overlay-fail').classList.remove('show');
+  $('#overlay-pause').classList.remove('show');
+}
+
+// in-game replacement for window.confirm() — same "are you sure"
+// yes/cancel shape, but styled like the rest of the game instead of
+// popping a native browser dialog. Rebinds the Yes/Cancel buttons fresh
+// each call (instead of one listener with mutable state) so overlapping
+// calls can never fire a stale callback.
+function showConfirm(message, onYes){
+  $('#confirm-message').textContent = message;
+  $('#confirm-overlay').classList.add('show');
+  const yesBtn = $('#confirm-yes'), noBtn = $('#confirm-no');
+  const newYes = yesBtn.cloneNode(true), newNo = noBtn.cloneNode(true);
+  yesBtn.replaceWith(newYes); noBtn.replaceWith(newNo);
+  function cleanup(){ $('#confirm-overlay').classList.remove('show'); }
+  newYes.addEventListener('click', ()=>{ cleanup(); onYes(); });
+  newNo.addEventListener('click', cleanup);
+}
+
+function buildLogoScrews(){
+  const holder = $('#logo-screws');
+  ['red','blue','green','yellow','purple'].forEach(c=>{
+    const d = document.createElement('div');
+    d.className='screw'; d.style.cursor='default';
+    d.style.setProperty('--sc', COLORS[c].hex);
+    d.innerHTML = '<div class="body"><div class="slot"></div></div>';
+    d.querySelector('.body').style.width='26px';
+    d.querySelector('.body').style.height='26px';
+    holder.appendChild(d);
+  });
+}
+buildLogoScrews();
+
+function buildLevelGrid(){
+  const grid = $('#lvl-grid');
+  grid.innerHTML='';
+  const maxShown = Math.max(30, Save.data.unlockedLevel+8);
+  for(let i=1;i<=maxShown;i++){
+    const locked = i>Save.data.unlockedLevel;
+    const done = !!Save.data.completed['L'+i];
+    const cell = document.createElement('div');
+    cell.className='lvl-cell'+(locked?' locked':'')+(done?' done':'');
+    cell.innerHTML = i + (done?'<span class="chk">✓</span>':'');
+    if(!locked){
+      cell.addEventListener('click', ()=>{ Game.start(i); });
+    }
+    grid.appendChild(cell);
+  }
+}
+
+$('#btn-play').addEventListener('click', ()=>{ Game.start(Save.data.unlockedLevel); });
+$('#btn-levels').addEventListener('click', ()=>{ buildLevelGrid(); showScreen('screen-levels'); });
+$('#btn-levels-back').addEventListener('click', ()=>showScreen('screen-menu'));
+$('#btn-settings').addEventListener('click', ()=>showScreen('screen-settings'));
+$('#btn-settings-back').addEventListener('click', ()=>showScreen('screen-menu'));
+$('#btn-back-menu').addEventListener('click', ()=>Game.confirmGoToMenu());
+$('#btn-retry-fail').addEventListener('click', ()=>Game.restart());
+$('#btn-menu-fail').addEventListener('click', ()=>{ hideOverlays(); showScreen('screen-menu'); });
+$('#btn-next-level').addEventListener('click', ()=>{ hideOverlays(); Game.start(Game.level.id+1); });
+$('#btn-replay-win').addEventListener('click', ()=>{ hideOverlays(); Game.restart(); });
+$('#tool-pause').addEventListener('click', ()=>Game.pause());
+$('#btn-resume').addEventListener('click', ()=>Game.resume());
+
+$('#switch-sound').addEventListener('click', function(){
+  Save.data.soundOn = !Save.data.soundOn;
+  this.classList.toggle('on', Save.data.soundOn);
+  Save.persist();
+});
+$('#switch-sound').classList.toggle('on', Save.data.soundOn);
+
+$('#switch-haptics').addEventListener('click', function(){
+  Save.data.hapticsOn = !Save.data.hapticsOn;
+  this.classList.toggle('on', Save.data.hapticsOn);
+  Save.persist();
+  if(Save.data.hapticsOn) Haptics.click();
+});
+$('#switch-haptics').classList.toggle('on', Save.data.hapticsOn);
+
+$('#btn-reset-progress').addEventListener('click', ()=>{
+  showConfirm('Reset all progress? This clears every unlocked level and best score.', ()=>Save.reset());
+});
+
+$('#tool-drill').addEventListener('click', ()=>Game.useDrill());
+
+/* debug mode */
+let versionClicks=0;
+$('#version-tag').addEventListener('click', ()=>{
+  versionClicks++;
+  if(versionClicks>=5){ $('#debug-panel').classList.toggle('show'); versionClicks=0; }
+});
+if(location.search.includes('debug=1')) $('#debug-panel').classList.add('show');
+$('#dbg-close').addEventListener('click', ()=>$('#debug-panel').classList.remove('show'));
+$('#dbg-reset').addEventListener('click', ()=>{ if(Game.level) Game.restart(); });
+$('#dbg-next').addEventListener('click', ()=>{ if(Game.level) Game.start(Game.level.id+1); });
+$('#dbg-validate').addEventListener('click', ()=>{
+  if(!Game.level) return;
+  const ok = trySolve(Game.level, 60);
+  $('#dbg-out').textContent = 'Level '+Game.level.id+' solvable: '+ok+'\nholes='+Game.level.holesCount+' colors='+Game.level.colorList.join(',')+' queueLen='+Game.level.queue.length+' panels='+Object.keys(Game.level.panels).length+' screws='+Object.keys(Game.level.screws).length;
+});
+$('#dbg-solve').addEventListener('click', ()=>{
+  if(!Game.level) return;
+  $('#dbg-out').textContent = JSON.stringify({
+    status: Game.status, moves: Game.moves,
+    containers: Game.rt.containers,
+    holes: Game.rt.holes,
+    queueRemaining: Game.rt.queue
+  }, null, 1);
+});
+
+})();
+</script>
+</body>
+</html>
