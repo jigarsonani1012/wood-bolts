@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1680,6 +1680,23 @@ function setHoleOccupant(plateId,holeId,screwId){
   const hole=plateHoleById(platesByIdV2[plateId],holeId);
   if(hole) hole.occupant=screwId;
 }
+function clearScrewOccupancyAtWorldPosV2(screw, worldPos){
+  for(const bh of level.boardHoles){
+    if(bh.occupant===screw.id && Math.hypot(bh.x-worldPos.x, bh.y-worldPos.y) < HOLE_ALIGN_TOLERANCE_V2){
+      bh.occupant=null;
+    }
+  }
+  for(const plate of level.plates){
+    if(plate.state==='GONE') continue;
+    for(const hole of plate.holes){
+      if(hole.occupant!==screw.id) continue;
+      const holePos = getPlateHoleWorldPosition(plate, hole.id);
+      if(Math.hypot(holePos.x-worldPos.x, holePos.y-worldPos.y) < HOLE_ALIGN_TOLERANCE_V2){
+        hole.occupant=null;
+      }
+    }
+  }
+}
 
 // ---- structural connection / supports -----------------------------------------
 // screw.plates/holeRefs ARE the physical relationship now — replaces the grid
@@ -1731,9 +1748,11 @@ function findScrewHitsV2(selfPlate, poly){
   const hits=[];
   const ownScrewIds=new Set(getActiveSupportsV2(selfPlate).map(s=>s.id));
   for(const s of level.screws){
-    if((s.state!=='LOCKED' && s.state!=='LIFTING' && s.state!=='WAITING') || ownScrewIds.has(s.id)) continue;
+    if(ownScrewIds.has(s.id)) continue;
+    if(selfPlate.holes.some(h => h.occupant === s.id)) continue;
+    if(s.state!=='LOCKED' && s.state!=='REMOVED' && s.state!=='LIFTING' && s.state!=='WAITING') continue;
     let pos;
-    if (s.state === 'LOCKED') {
+    if (s.state === 'LOCKED' || s.state === 'REMOVED') {
       pos = getScrewWorldPositionV2(s);
     } else {
       const srcLoc = s._liftSrc;
@@ -2193,13 +2212,59 @@ let liftedScrewV2=null;
 // blocked. Testing the hole as a small disc (its real rendered radius)
 // against the plate polygon via SAT catches that overlap correctly.
 const HOLE_BLOCK_RADIUS_V2=11;
+const HOLE_ALIGN_TOLERANCE_V2=22;
 function isHoleBlockedByPlateV2(x,y,ignorePlateIds){
   const ignoreList = Array.isArray(ignorePlateIds) ? ignorePlateIds : (ignorePlateIds ? [ignorePlateIds] : []);
   for(const other of level.plates){
     if(ignoreList.includes(other.id) || other.state==='GONE') continue;
-    if(satCirclePolygon(x,y,HOLE_BLOCK_RADIUS_V2,plateWorldPolygon(other))) return true;
+    if(!satCirclePolygon(x,y,HOLE_BLOCK_RADIUS_V2,plateWorldPolygon(other))) continue;
+    let hasOpenHole = false;
+    for (const h of other.holes) {
+      if (h.occupant !== null) continue;
+      const pos = getPlateHoleWorldPosition(other, h.id);
+      if (Math.hypot(pos.x - x, pos.y - y) < 10) {
+        hasOpenHole = true;
+        break;
+      }
+    }
+    if (hasOpenHole) continue;
+    return true;
   }
   return false;
+}
+function boardHoleHasAlignedOpenPlateHoleV2(bh, screwId){
+  for(const p of level.plates){
+    if(p.state==='GONE') continue;
+    if(isHoleBlockedByPlateV2(bh.x,bh.y,p.id, screwId)) continue;
+    for(const h of p.holes){
+      if(h.occupant!==null) continue;
+      const pos=getPlateHoleWorldPosition(p,h.id);
+      if(Math.hypot(pos.x-bh.x,pos.y-bh.y) < HOLE_ALIGN_TOLERANCE_V2) return true;
+    }
+  }
+  return false;
+}
+function getBoardHoleAtWorldV2(x,y,tol=HOLE_ALIGN_TOLERANCE_V2){
+  return level.boardHoles.find(bh=>Math.hypot(bh.x-x,bh.y-y) < tol) || null;
+}
+function plateHoleMatchesHomeV2(p, hole){
+  if(hole._homeX==null || hole._homeY==null) return false;
+  const pos = getPlateHoleWorldPosition(p, hole.id);
+  return Math.hypot(pos.x-hole._homeX, pos.y-hole._homeY) < HOLE_ALIGN_TOLERANCE_V2;
+}
+function findAlignedOpenPlateHoleAtWorldV2(worldPt, screwId){
+  let best=null,bestD=Infinity;
+  for(const p of level.plates){
+    if(p.state==='GONE') continue;
+    for(const h of p.holes){
+      if(h.occupant!==null) continue;
+      const pos=getPlateHoleWorldPosition(p,h.id);
+      if(isHoleBlockedByPlateV2(pos.x,pos.y,p.id, screwId)) continue;
+      const d=Math.hypot(worldPt.x-pos.x, worldPt.y-pos.y);
+      if(d<28 && d<bestD){ bestD=d; best={type:'plate', plate:p, holeId:h.id, x:pos.x, y:pos.y}; }
+    }
+  }
+  return best;
 }
 // a screw's only valid destinations are: (a) a genuine BOARD hole, or (b) one
 // of ITS OWN structural holeRefs — re-locking into a hole it structurally
@@ -2219,24 +2284,27 @@ function ownHoleCandidatesV2(screw){
     const hole=plateHoleById(p,ref.holeId);
     if(!hole || hole.occupant!==null) continue;
     const pos=getPlateHoleWorldPosition(p,ref.holeId);
-    if(isHoleBlockedByPlateV2(pos.x,pos.y,screw.plates)) continue;
-    // A plate's hole is only a valid destination if it's currently aligned with its
-    // original structural anchoring point (the board hole beneath it). If the plate
-    // has swung away, its hole is floating over blank wood and cannot receive a bolt.
-    if(hole._homeX != null && Math.hypot(pos.x - hole._homeX, pos.y - hole._homeY) > 2) continue;
+    if(isHoleBlockedByPlateV2(pos.x,pos.y,screw.plates, screw.id)) continue;
     out.push({type:'plate',plate:p,holeId:ref.holeId,x:pos.x,y:pos.y});
   }
   return out;
 }
 function findEmptySlotWorldV2(fromX,fromY,screw){
   let best=null,bestD=Infinity;
-  for(const cand of ownHoleCandidatesV2(screw)){
-    const d=Math.hypot(fromX-cand.x,fromY-cand.y);
-    if(d<bestD){ bestD=d; best=cand; }
+  for(const p of level.plates){
+    if(p.state==='GONE') continue;
+    for(const h of p.holes){
+      if(h.occupant!==null) continue;
+      const pPos=getPlateHoleWorldPosition(p,h.id);
+      if(!plateHoleMatchesHomeV2(p,h)) continue;
+      if(isHoleBlockedByPlateV2(pPos.x,pPos.y,p.id, screw.id)) continue;
+      const d=Math.hypot(fromX-pPos.x,fromY-pPos.y);
+      if(d<bestD){ bestD=d; best={type:'plate',plate:p,holeId:h.id,x:pPos.x,y:pPos.y}; }
+    }
   }
   for(const bh of level.boardHoles){
     if(bh.occupant!==null) continue;
-    if(isHoleBlockedByPlateV2(bh.x,bh.y,null)) continue;
+    if(isHoleBlockedByPlateV2(bh.x,bh.y,null) && !boardHoleHasAlignedOpenPlateHoleV2(bh, screw.id)) continue;
     const d=Math.hypot(fromX-bh.x,fromY-bh.y);
     if(d<bestD){ bestD=d; best={type:'board',hole:bh,x:bh.x,y:bh.y}; }
   }
@@ -2246,13 +2314,20 @@ function pickEmptyHoleV2(worldPt){
   if(!level || !liftedScrewV2) return null;
   const R=28;
   let best=null,bestD=Infinity;
-  for(const cand of ownHoleCandidatesV2(liftedScrewV2)){
-    const d=Math.hypot(worldPt.x-cand.x,worldPt.y-cand.y);
-    if(d<R && d<bestD){ bestD=d; best=cand; }
+  for(const p of level.plates){
+    if(p.state==='GONE') continue;
+    for(const h of p.holes){
+      if(h.occupant!==null) continue;
+      const pPos=getPlateHoleWorldPosition(p,h.id);
+      if(!plateHoleMatchesHomeV2(p,h)) continue;
+      if(isHoleBlockedByPlateV2(pPos.x,pPos.y,p.id, liftedScrewV2.id)) continue;
+      const d=Math.hypot(worldPt.x-pPos.x, worldPt.y-pPos.y);
+      if(d<R && d<bestD){ bestD=d; best={type:'plate', plate:p, holeId:h.id, x:pPos.x, y:pPos.y}; }
+    }
   }
   for(const bh of level.boardHoles){
     if(bh.occupant!==null) continue;
-    if(isHoleBlockedByPlateV2(bh.x,bh.y,null)) continue;
+    if(isHoleBlockedByPlateV2(bh.x,bh.y,null) && !boardHoleHasAlignedOpenPlateHoleV2(bh, liftedScrewV2.id)) continue;
     const d=Math.hypot(worldPt.x-bh.x,worldPt.y-bh.y);
     if(d<R && d<bestD){ bestD=d; best={type:'board',hole:bh,x:bh.x,y:bh.y}; }
   }
@@ -2262,10 +2337,6 @@ function hasRoomForV2(s){
   const loc=locateScrewV2(s);
   if(!loc) return false;
   const pos = loc.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[loc.plateId],loc.holeId) : {x:loc.hole.x,y:loc.hole.y};
-  // the screw's own home hole(s) are still occupied by itself right now (it
-  // hasn't been lifted yet), so ownHoleCandidatesV2 naturally excludes them
-  // here already via the occupant!==null check — no separate "exclude my
-  // own current spot" parameter needed
   return !!findEmptySlotWorldV2(pos.x,pos.y, s);
 }
 function pickScrewV2(worldPt){
@@ -2366,11 +2437,7 @@ function beginLiftV2(s){
     // confirmed by an automated per-frame instance-count sweep before this
     // fix. Clear every holeRef this screw actually owned, not just the one
     // locateScrewV2 happened to report.
-    if(loc.type==='plate'){
-      for(const ref of s.holeRefs) setHoleOccupant(ref.plateId,ref.holeId,null);
-    } else {
-      loc.hole.occupant=null;
-    }
+    clearScrewOccupancyAtWorldPosV2(s, home);
     s.state='WAITING';
     liftedScrewV2=s;
     updateHUD();
@@ -2385,24 +2452,39 @@ function placeScrewInHoleV2(hole){
   const srcLoc=s._liftSrc;
   const home = srcLoc.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[srcLoc.plateId],srcLoc.holeId) : {x:srcLoc.hole.x,y:srcLoc.hole.y};
   const destPlateId = hole.type==='plate' ? (hole.plate ? hole.plate.id : hole.plateId) : null;
-  const isOwnHome = hole.type==='plate' && !!screwHoleRefFor(s, destPlateId) && screwHoleRefFor(s, destPlateId).holeId===hole.holeId;
-  if(hole.type==='plate'){
-    if(isOwnHome){
-      const destPos = getPlateHoleWorldPosition(platesByIdV2[destPlateId], hole.holeId);
-      for(const ref of s.holeRefs){
-        const p = platesByIdV2[ref.plateId];
-        if(!p || p.state==='GONE') continue;
-        const pPos = getPlateHoleWorldPosition(p, ref.holeId);
-        // Only re-seat into plates that are physically aligned here right now
-        if(Math.hypot(pPos.x-destPos.x, pPos.y-destPos.y)<2){
-          setHoleOccupant(ref.plateId, ref.holeId, s.id);
-        }
+  const destPos = hole.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[destPlateId], hole.holeId) : {x:hole.hole.x, y:hole.hole.y};
+  const destPlate = hole.type==='plate' ? platesByIdV2[destPlateId] : null;
+  const destHole = hole.type==='plate' && destPlate ? plateHoleById(destPlate, hole.holeId) : null;
+  const boardSeat = hole.type==='board'
+    ? hole.hole
+    : destHole && destHole._homeX!=null
+      ? getBoardHoleAtWorldV2(destHole._homeX, destHole._homeY)
+      : null;
+  const structuralRefs=[];
+  for(const ref of s.holeRefs){
+    const p=platesByIdV2[ref.plateId];
+    if(!p || p.state==='GONE') continue;
+    const pPos=getPlateHoleWorldPosition(p, ref.holeId);
+    if(Math.hypot(pPos.x-destPos.x, pPos.y-destPos.y) < HOLE_ALIGN_TOLERANCE_V2) structuralRefs.push(ref);
+  }
+  if(hole.type==='plate' && destHole && !plateHoleMatchesHomeV2(destPlate, destHole)){
+    sndDenied();
+    return;
+  }
+  if(boardSeat && boardSeat.occupant!==null && boardSeat.occupant!==s.id){
+    sndDenied();
+    return;
+  }
+  for(const p of level.plates){
+    if(p.state==='GONE') continue;
+    for(const h of p.holes){
+      if(h.occupant===null || h.occupant===s.id) continue;
+      const pPos=getPlateHoleWorldPosition(p,h.id);
+      if(Math.hypot(pPos.x-destPos.x, pPos.y-destPos.y) < HOLE_ALIGN_TOLERANCE_V2){
+        sndDenied();
+        return;
       }
-    } else {
-      setHoleOccupant(destPlateId, hole.holeId, s.id);
     }
-  } else {
-    hole.hole.occupant=s.id;
   }
   const last=history[history.length-1];
   if(last && last.screwId===s.id){
@@ -2415,17 +2497,26 @@ function placeScrewInHoleV2(hole){
   const baseSpin=s.animRot||0;
   sndUi();
   addAnimator(reduceMotion?90:260, Ease.inOutQuad, t2=>{
-    const liveHole = hole.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[destPlateId],hole.holeId) : {x:hole.hole.x,y:hole.hole.y};
+    const liveHole = hole.type==='plate' ? getPlateHoleWorldPosition(destPlate,hole.holeId) : {x:hole.hole.x,y:hole.hole.y};
     s.travelX=lerp(0, liveHole.x-home.x, t2);
     s.travelY=lerp(0, liveHole.y-home.y, t2) - Math.sin(t2*Math.PI)*20;
     s.animRot=baseSpin+t2*Math.PI*2*1.4;
   }, ()=>{
     s._liftSrc=null;
-    s.state = isOwnHome ? 'LOCKED' : 'REMOVED';
+    if(boardSeat) boardSeat.occupant=s.id;
+    for(const p of level.plates){
+      if(p.state==='GONE') continue;
+      for(const h of p.holes){
+        const pPos=getPlateHoleWorldPosition(p,h.id);
+        if(Math.hypot(pPos.x-destPos.x, pPos.y-destPos.y) < HOLE_ALIGN_TOLERANCE_V2){
+          setHoleOccupant(p.id,h.id,s.id);
+        }
+      }
+    }
+    s.state = structuralRefs.length>0 ? 'LOCKED' : 'REMOVED';
     s.travelX=0; s.travelY=0; s.animRot=0;
     updateHUD();
     sndSettle();
-    const destPlate = hole.type==='plate' ? platesByIdV2[destPlateId] : null;
     const landedAt = hole.type==='plate' ? getPlateHoleWorldPosition(destPlate,hole.holeId) : {x:hole.hole.x,y:hole.hole.y};
     const landedScreen=worldToScreen(landedAt.x,landedAt.y);
     spawnPopParticles(landedScreen.x,landedScreen.y,'#f1e2b8');
@@ -2437,7 +2528,7 @@ function placeScrewInHoleV2(hole){
     // the host plate feels its own hole being filled too — smaller and
     // shorter than the extraction jiggle, since insertion is a much gentler event
     if(destPlate) addAnimator(120, Ease.outCubic, t=>{ destPlate.jiggle=Math.sin(t*Math.PI*4)*(1-t)*0.008; }, ()=>{ destPlate.jiggle=0; }, 'insertreact_'+destPlateId);
-    if(!isOwnHome){
+    if(structuralRefs.length===0){
       s.plates.forEach(checkPlateReleaseV2);
       if(srcLoc.type==='plate' && !s.plates.includes(srcLoc.plateId)) checkPlateReleaseV2(srcLoc.plateId);
       checkWinV2();
