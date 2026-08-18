@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>PIN &amp; PLANK — Wood Screw Pin Puzzle</title>
+<title>PIN &amp; PLANK - Wood Screw Pin Puzzle</title>
 <meta name="description" content="A layered wood-plank screw pin puzzle. Unpin the topmost screw, watch planks slide free, clear the board.">
 <style>
 :root{
@@ -23,7 +23,7 @@ body{
   -webkit-font-smoothing:antialiased;
   user-select:none;
   /* soft workshop-lamp glow centered on where the board sits, plus a subtle
-     lower vignette for depth — the board itself already has grain/shadow,
+     lower vignette for depth - the board itself already has grain/shadow,
      this just gives the surrounding world some presence instead of being a
      flat, empty color behind it */
   background-color:#1c130a;
@@ -36,7 +36,7 @@ button{font-family:inherit;}
 #board{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
 
 /* ---------------- HUD (top socket strip) ---------------- */
-#hud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:14px;padding:max(14px,env(safe-area-inset-top)) 14px 10px;pointer-events:none;}
+#hud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:14px;padding:max(4px,env(safe-area-inset-top)) 14px 10px;pointer-events:none;}
 #hud[hidden]{display:none;}
 .socket{
   pointer-events:auto;width:52px;height:52px;border-radius:50%;
@@ -50,6 +50,24 @@ button{font-family:inherit;}
 .socket.disabled{opacity:.35;pointer-events:none;}
 .socket svg{width:20px;height:20px;}
 .socket .lvl-num{font-weight:800;font-size:1.05rem;}
+.timer-socket{
+  min-width:92px;
+  padding:0 14px;
+  gap:8px;
+  border-radius:999px;
+  width:auto;
+}
+.timer-socket svg{width:16px;height:16px;flex:0 0 auto;}
+.timer-value{
+  font-weight:800;
+  font-size:.98rem;
+  letter-spacing:.04em;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.timer-socket.ready .timer-value{color:var(--text-soft);}
+.timer-socket.running .timer-value{color:var(--wood-light);}
+.timer-socket.expired .timer-value{color:var(--danger);}
 .socket .badge{
   position:absolute;top:-3px;right:-3px;width:17px;height:17px;border-radius:50%;
   background:var(--success);color:#0c1a0f;font-size:11px;font-weight:800;
@@ -57,7 +75,7 @@ button{font-family:inherit;}
 }
 
 /* ---------------- bottom bar ---------------- */
-#bottombar{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:center;gap:10px;padding:10px 14px max(14px,env(safe-area-inset-bottom));pointer-events:none;}
+#bottombar{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:center;gap:10px;padding:10px 14px max(4px,env(safe-area-inset-bottom));pointer-events:none;}
 #bottombar[hidden]{display:none;}
 .pillbtn{
   pointer-events:auto;padding:10px 18px;border-radius:22px;border:1px solid rgba(255,255,255,.12);
@@ -68,8 +86,10 @@ button{font-family:inherit;}
 
 /* ---------------- generic full-screen panels ---------------- */
 .screen{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;
-  background:#1c130a;}
+  background:rgba(8,5,3,.6);backdrop-filter:blur(3px);}
 .screen[hidden]{display:none;}
+#screen-menu { background:#1c130a; backdrop-filter:none; }
+#screen-levels, #screen-settings { align-items: flex-end; padding-bottom: 0; }
 
 .brand{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;margin-bottom:30px;}
 .brand-title{font-weight:800;font-size:clamp(2rem,8vw,3.2rem);letter-spacing:.02em;color:var(--text);}
@@ -93,9 +113,15 @@ button{font-family:inherit;}
 .menu-row .btn{flex:1;padding:12px;font-size:.85rem;}
 
 /* ---------------- level select ---------------- */
-.panel-card{width:min(520px,100%);max-height:86vh;overflow:auto;border-radius:var(--radius);padding:22px;
-  background:linear-gradient(160deg,#2c1c11,#1c1108);border:1px solid rgba(255,255,255,.08);
-  display:flex;flex-direction:column;gap:16px;}
+.panel-card{width:min(520px,100%);max-height:86vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px;
+  background:linear-gradient(160deg,#2c1c11,#1c1108);border:1px solid rgba(255,255,255,.08); border-bottom:none;
+  display:flex;flex-direction:column;gap:16px;
+  animation:slideUp .35s var(--ease);}
+@keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+.panel-card::-webkit-scrollbar { width: 8px; }
+.panel-card::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+.panel-card::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
+.panel-card::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.25); }
 .panel-head{display:flex;align-items:center;justify-content:space-between;}
 .panel-title{font-weight:800;font-size:1.2rem;}
 .icon-btn{background:none;border:none;color:var(--text-soft);cursor:pointer;padding:6px;}
@@ -144,6 +170,34 @@ button{font-family:inherit;}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
 @media (max-width:420px){ .brand-title{font-size:2rem;} .socket{width:46px;height:46px;} }
+@media (max-width:380px){
+  #bottombar{gap:6px;} .pillbtn{padding:8px 12px;font-size:0.75rem;}
+  .timer-socket{min-width:78px;padding:0 10px;}
+  .timer-value{font-size:.84rem;}
+}
+@media (min-width:600px){
+  #screen-levels, #screen-settings{align-items:center;padding:24px;}
+  .panel-card{border-radius:22px;border-bottom:1px solid rgba(255,255,255,.08);}
+}
+@media (max-height:600px){
+  .socket{width:42px;height:42px;}
+  .socket svg{width:18px;height:18px;}
+  .socket .lvl-num{font-size:0.95rem;}
+  .timer-socket{min-width:82px;padding:0 10px;}
+  .timer-value{font-size:.86rem;}
+  .pillbtn{padding:8px 14px;font-size:0.78rem;}
+  #hud{padding-bottom:6px;}
+  #bottombar{padding-top:6px;}
+}
+@media (max-height:450px){
+  .socket{width:36px;height:36px;}
+  .socket svg{width:16px;height:16px;}
+  .socket .lvl-num{font-size:0.8rem;}
+  .socket .badge{width:14px;height:14px;font-size:9px;}
+  .timer-socket{min-width:74px;padding:0 8px;}
+  .timer-value{font-size:.78rem;}
+  .pillbtn{padding:6px 12px;font-size:0.7rem;}
+}
 </style>
 </head>
 <body>
@@ -152,33 +206,24 @@ button{font-family:inherit;}
 
   <div id="hud" hidden>
     <button class="socket" id="btn-levels" aria-label="Level select"><span class="lvl-num" id="hud-lvl-num">1</span></button>
+    <div class="socket timer-socket ready" id="hud-timer" aria-label="Level timer starts after your first move">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="13" r="7.5"/>
+        <path d="M12 9v4l2.8 1.6"/>
+        <path d="M9.5 3.8h5"/>
+      </svg>
+      <span class="timer-value" id="hud-timer-text">READY</span>
+    </div>
     <button class="socket" id="btn-undo" aria-label="Undo">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h11a5 5 0 0 1 0 10h-2M3 10l5-5M3 10l5 5"/></svg>
       <span class="badge" id="badge-undo">5</span>
     </button>
-    <button class="socket" id="btn-screwdriver" aria-label="Power tool — auto-pull the safest bolt">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2.6" y="2.6" width="6.4" height="6.4" rx="1.6" transform="rotate(45 5.8 5.8)" fill="currentColor" fill-opacity=".3"/>
-        <path d="M8.2 8.2 17 17"/>
-        <path d="M15.5 15.5 21 21M19.5 13.5 21 15M13.5 19.5 15 21"/>
-      </svg>
-      <span class="badge" id="badge-screwdriver">3</span>
-    </button>
-    <button class="socket" id="btn-quickclear" aria-label="Power tool — clear every currently open bolt at once">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-        <circle cx="12" cy="13" r="8"/>
-        <path d="M12 13V9"/>
-        <path d="M9 2h6"/>
-        <path d="M19 6l1.4-1.4"/>
-      </svg>
-      <span class="badge" id="badge-quickclear">2</span>
-    </button>
   </div>
 
   <div id="bottombar" hidden>
-    <button class="pillbtn" id="btn-restart">↺ Restart</button>
+    <button class="pillbtn" id="btn-restart">&#8634; Restart</button>
     <button class="pillbtn" id="btn-sound"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" id="sound-icon" style="vertical-align:-2px;"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg> Sound</button>
-    <button class="pillbtn" id="btn-menu">☰ Menu</button>
+    <button class="pillbtn" id="btn-menu">&#9776; Menu</button>
   </div>
 
   <div id="toast"></div>
@@ -188,10 +233,10 @@ button{font-family:inherit;}
     <div class="menu-wrap">
       <div class="brand">
         <div class="brand-title">PIN &amp; <span>PLANK</span></div>
-        <div class="brand-tag">unpin the topmost screw · clear the board</div>
+        <div class="brand-tag">unpin the topmost screw &#183; clear the board</div>
       </div>
       <div class="menu-actions">
-        <button class="btn btn-primary" id="btn-play">▶ Play — Level <span id="continue-lvl">1</span></button>
+        <button class="btn btn-primary" id="btn-play">&#9654; Play - Level <span id="continue-lvl">1</span></button>
         <div class="menu-row">
           <button class="btn" id="btn-levelselect">Level Select</button>
           <button class="btn" id="btn-settings">Settings</button>
@@ -205,8 +250,8 @@ button{font-family:inherit;}
     <div class="panel-card">
       <div class="panel-head">
         <div class="panel-title">Level Select</div>
-        <button class="icon-btn" id="btn-levels-back" aria-label="Back">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        <button class="icon-btn" id="btn-levels-back" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
       <div class="level-grid" id="level-grid"></div>
@@ -218,8 +263,8 @@ button{font-family:inherit;}
     <div class="panel-card" style="width:min(380px,100%);">
       <div class="panel-head">
         <div class="panel-title">Settings</div>
-        <button class="icon-btn" id="btn-settings-back" aria-label="Back">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        <button class="icon-btn" id="btn-settings-back" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
       <div class="setting-row"><label>Sound</label><div class="switch on" id="sw-sound"></div></div>
@@ -233,10 +278,34 @@ button{font-family:inherit;}
     <div class="modal">
       <div class="modal-title">Board Cleared!</div>
       <div class="win-stars" id="win-stars"></div>
-      <div class="win-stat"><b id="win-moves">0</b>bolts removed</div>
+      <div class="win-stat" id="win-time-stat">Active time: --:--</div>
       <div class="modal-actions">
         <button class="btn" id="btn-win-menu">Menu</button>
-        <button class="btn btn-primary" id="btn-win-next">Next ▶</button>
+        <button class="btn btn-primary" id="btn-win-next">Next &#9654;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOSE MODAL ================= -->
+  <div class="modal-backdrop" id="modal-lose" hidden style="z-index:105;">
+    <div class="modal">
+      <div class="modal-title">Time's Up</div>
+      <div class="win-stat">The board ran out of time.</div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btn-lose-retry">Try Again</button>
+        <button class="btn btn-ghost" id="btn-lose-menu">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRM MODAL ================= -->
+  <div class="modal-backdrop" id="modal-confirm" hidden style="z-index:110;">
+    <div class="modal" style="text-align:center;">
+      <div class="modal-title" id="confirm-title" style="margin-bottom:8px;">Are you sure?</div>
+      <div class="modal-body" style="margin-bottom:20px; color:var(--text-soft);">You will lose your progress on this level.</div>
+      <div style="display:flex;gap:12px;width:100%;">
+        <button class="btn btn-ghost" id="btn-confirm-no" style="flex:1;">Cancel</button>
+        <button class="btn btn-primary" id="btn-confirm-yes" style="flex:1;">Confirm</button>
       </div>
     </div>
   </div>
@@ -245,26 +314,26 @@ button{font-family:inherit;}
 <script>
 "use strict";
 /* =====================================================================================
-   PIN & PLANK — single-file (index.html only) wood screw pin-lattice puzzle.
+   PIN & PLANK - single-file (index.html only) wood screw pin-lattice puzzle.
    Canvas2D rendering only (no images), Web Audio synthesis only (no audio files),
    a small homemade tween/particle system (no GSAP/three/any library).
 
    LAYERING RULE: multiple planks can cross the same grid cell, each contributing
    one screw there, stacked at different `layer` values. Only the LOCKED screw
-   with the highest layer at a given (row,col) is tappable — getTopScrewAt() is
+   with the highest layer at a given (row,col) is tappable - getTopScrewAt() is
    the single source of truth used by both rendering (dim vs bright) and input
    (tap vs deny). A plank slides off along its own length once every one of its
    screws is no longer LOCKED (see checkPlankRelease).
 
-   CAPACITY / PARKING RULE: pulling a screw doesn't delete it — it needs a real
+   CAPACITY / PARKING RULE: pulling a screw doesn't delete it - it needs a real
    empty hole to go to. Every plank's own cells double as holes (self-occupied by
    its own screw while LOCKED, null once vacated), plus every unused grid cell is
    a permanent "deco" hole (see computeDecoSlots). findEmptySlotWorld() finds the
    nearest currently-empty one; if there isn't any, the screw simply cannot be
-   removed (see hasRoomFor — checked before every tap/tool use). A parked screw is
+   removed (see hasRoomFor - checked before every tap/tool use). A parked screw is
    inert (never tappable, never pins anything) and rides away with whatever plank
    ends up hosting its hole if that plank later fully clears (drawPlank draws
-   occupants inside its own transform and just stops once GONE — no extra
+   occupants inside its own transform and just stops once GONE - no extra
    bookkeeping needed). isLevelSolvableCapacity() verifies both rules together via
    a fast greedy play simulation (sufficient, not exhaustive: a discovered order
    is a genuinely verified solution; a failure just means try a different seed).
@@ -283,7 +352,7 @@ function mulberry32(seed){
 function hashStr(s){ let h=0; for(let i=0;i<s.length;i++){ h=(Math.imul(31,h)+s.charCodeAt(i))|0; } return h>>>0; }
 function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
 function lerp(a,b,t){ return a+(b-a)*t; }
-// darkens (negative percent) or lightens (positive) a '#rrggbb' color — used for
+// darkens (negative percent) or lightens (positive) a '#rrggbb' color - used for
 // the V2 plate model's fake-thickness edge (drawPlateV2)
 function shadeColor(hex,percent){
   const num=parseInt(hex.replace('#',''),16);
@@ -291,7 +360,7 @@ function shadeColor(hex,percent){
   r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
   return '#'+(0x1000000+r*0x10000+g*0x100+b).toString(16).slice(1);
 }
-/* easing — hand-written, no library */
+/* easing - hand-written, no library */
 const Ease = {
   linear: t=>t,
   inOutQuad: t=> t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2,
@@ -344,7 +413,7 @@ function spawnConfetti(x,y){
       life:0,maxLife:1+Math.random()*.6,rot:Math.random()*6,vrot:(Math.random()-.5)*14});
   }
 }
-/* a quick expanding "tool contact" glint — implies a driver bit touched the
+/* a quick expanding "tool contact" glint - implies a driver bit touched the
    screw a split second before it starts backing out */
 let glints=[];
 function spawnGlint(x,y){
@@ -433,7 +502,7 @@ function sndCombo(step){ playTone(680+step*70,.06,'square',.12); }
 function sndRelease(){ playNoiseBurst(.35,220,'bandpass',.3); setTimeout(()=>playTone(85,.22,'sine',.32),190); }
 function sndDenied(){ playTone(140,.12,'sawtooth',.1); playTone(132,.12,'sawtooth',.08,.02); }
 function sndUi(){ playTone(720,.05,'triangle',.16); }
-// a light metallic "clink" for a bolt settling into a hole — plays every
+// a light metallic "clink" for a bolt settling into a hole - plays every
 // time, even a zero-distance placement, so it reads as "it landed here"
 function sndSettle(){ playTone(1100,.05,'triangle',.14); playNoiseBurst(.04,4200,'highpass',.1); }
 function sndWin(){ [0,4,7,12].forEach((semi,i)=>setTimeout(()=>playTone(440*Math.pow(2,semi/12),.35,'triangle',.22),i*90)); }
@@ -445,7 +514,7 @@ const PLANK_COLORS=['#e08a2e','#5c8a3a','#a8382e','#aeb4bc','#d9a53c','#3f7d8c']
 function mkPlank(id,r,c,len,dir,layer,color){
   let cells, orientation, slideDir;
   if(dir==='tri'){
-    // a right-triangle piece — apex top-left, base along the bottom. Not a
+    // a right-triangle piece - apex top-left, base along the bottom. Not a
     // straight bar: 3 non-collinear screws forming a filled wedge, matching
     // the reference's triangular pieces
     cells=[{row:r,col:c},{row:r+len,col:c},{row:r+len,col:c+len}];
@@ -462,38 +531,38 @@ function mkPlank(id,r,c,len,dir,layer,color){
     orientation = dir==='h'?'h':dir==='v'?'v':dir==='dd'?'diag-down':'diag-up';
     slideDir = dir==='h'?{x:1,y:0}:dir==='v'?{x:0,y:1}:dir==='dd'?{x:1,y:1}:{x:1,y:-1};
   }
-  // screwIds/slotOccupant are placeholders here — buildLevel fills them in
+  // screwIds/slotOccupant are placeholders here - buildLevel fills them in
   // once it knows which cells are shared with other planks, since a shared
   // cell's entries must all point at the very same screw id
   return {id,orientation,color,cells,layer,screwIds:new Array(cells.length).fill(null),state:'PINNED',
-    slideDir, // level-design metadata only now — physics no longer reads this
-    // renderer-facing fields — physics writes into these every frame, the
+    slideDir, // level-design metadata only now - physics no longer reads this
+    // renderer-facing fields - physics writes into these every frame, the
     // renderer just reads them as before and never needs to know HOW they
     // were produced (scripted tween vs. real rigid-body integration)
     releaseOffsetPx:{x:0,y:0}, releaseWobble:0, sagAngle:0, sagPivotX:0, sagPivotY:0,
     wobbleSeed:Math.random()*10,
-    // the actual physics body — separate from puzzle state and from the
-    // render-facing fields above. mode is STATIC (fully rigid/motionless —
+    // the actual physics body - separate from puzzle state and from the
+    // render-facing fields above. mode is STATIC (fully rigid/motionless -
     // ANY of its own screws still LOCKED, one is just as rigid as all of
     // them, no partial-support swinging) or FREE (a real falling/tumbling
     // rigid body once every one of its own screws is gone)
     phys:{ angle:0, angularVelocity:0, x:0, y:0, vx:0, vy:0, pivotX:0, pivotY:0, mode:'STATIC' },
     introScale:1, releaseSquash:{x:1,y:1}, jiggle:0,
     // _physFree: true the instant this plank's OWN screws all stop being
-    // LOCKED, independent of p.state — a parked (foreign or self-returned-
+    // LOCKED, independent of p.state - a parked (foreign or self-returned-
     // elsewhere) screw sitting in one of its holes is NOT a structural
     // support and must never keep it looking frozen (item 6). _reclaimed
     // guards reclaimVacatedCells() from running twice for the same plank.
     _physFree:false, _reclaimed:false,
     // occupancy: slotOccupant[i] is whichever screw id currently sits in cell
-    // i of THIS plank — starts self-occupied by its own pin, becomes null once
+    // i of THIS plank - starts self-occupied by its own pin, becomes null once
     // vacated, or a foreign screw id once something parks there
     slotOccupant:new Array(cells.length).fill(null)};
 }
 function buildLevel(name, specs){
   const planks = specs.map((s,i)=>mkPlank('p'+i,s.r,s.c,s.len,s.dir,i,s.color));
   const rng = mulberry32(hashStr(name));
-  // group every plank-cell by its physical (row,col) position — a spot two
+  // group every plank-cell by its physical (row,col) position - a spot two
   // (or more) planks both pass through gets exactly ONE shared screw pinning
   // all of them together, instead of a separate screw stacked per plank. That
   // single bolt unpins every plank crossing there the moment it's pulled.
@@ -525,7 +594,7 @@ function buildLevel(name, specs){
   return lvl;
 }
 // writes a screw id (or null) into a cell's occupancy, propagating to EVERY
-// plank that physically shares that cell — a shared cell's occupancy must
+// plank that physically shares that cell - a shared cell's occupancy must
 // never be allowed to drift out of sync between its owning planks, since
 // it's really just one physical hole being read from two places
 function setOccupant(plank,index,screwIdOrNull){
@@ -535,7 +604,7 @@ function setOccupant(plank,index,screwIdOrNull){
   else plank.slotOccupant[index]=screwIdOrNull;
 }
 // every grid cell NOT touched by any plank becomes a real, functional, always-
-// visible empty parking hole — a genuinely limited, board-sized resource (not
+// visible empty parking hole - a genuinely limited, board-sized resource (not
 // an arbitrary fixed number), consistent with "the board only has so many
 // holes, most currently covered by pieces."
 function computeDecoSlots(lvl){
@@ -547,8 +616,8 @@ function computeDecoSlots(lvl){
   }
   return slots;
 }
-/* pure function — single source of truth for both rendering and input.
-   Only ever considers LOCKED (still-pinning) screws — a parked/foreign screw
+/* pure function - single source of truth for both rendering and input.
+   Only ever considers LOCKED (still-pinning) screws - a parked/foreign screw
    is inert and never contends for tap priority. */
 function getTopScrewAt(lvl,row,col){
   let best=null;
@@ -562,7 +631,7 @@ function getTopScrewAt(lvl,row,col){
 /* Fast, sufficient (not exhaustive) capacity+layering solvability check.
    Simulates actual play: at each step, only currently-topmost LOCKED screws
    are candidates, and a removal additionally requires at least one empty slot
-   to exist ANYWHERE (any plank's vacated cell, or a deco slot) — exactly the
+   to exist ANYWHERE (any plank's vacated cell, or a deco slot) - exactly the
    same rule the real game enforces. If this finds a complete valid order,
    that IS a genuinely verified solution (not a heuristic guess). If it fails,
    that doesn't prove impossibility, we just discard and try a different seed. */
@@ -571,7 +640,7 @@ function isLevelSolvableCapacity(lvl){
   const st=lvl.planks.map(p=>({N:p.screwIds.length, lockedRemaining:p.screwIds.length, emptyOwn:0, released:false}));
   let deco=lvl.decoSlots.length;
   // lvl.screws is already deduped to exactly one screw per physical cell (see
-  // buildLevel), so no per-cell "topmost" tie-break is needed here anymore —
+  // buildLevel), so no per-cell "topmost" tie-break is needed here anymore -
   // a shared screw just carries every plank that owns it in ownerIdxs, and
   // pulling it decrements ALL of them at once, since it un-pins every plank
   // crossing that spot simultaneously
@@ -582,7 +651,7 @@ function isLevelSolvableCapacity(lvl){
     guard++; progressed=false;
     const candidates=[];
     for(let i=0;i<screws.length;i++) if(!screws[i].removed) candidates.push(i);
-    // delay finishing off any plank as long as possible — that preserves its
+    // delay finishing off any plank as long as possible - that preserves its
     // spare capacity for other screws that might still need somewhere to go
     candidates.sort((a,b)=> st[screws[b].ownerIdxs[0]].lockedRemaining - st[screws[a].ownerIdxs[0]].lockedRemaining);
     for(const idx of candidates){
@@ -596,8 +665,8 @@ function isLevelSolvableCapacity(lvl){
       }
       if(destPi>=0) st[destPi].emptyOwn--; else deco--;
       screws[idx].removed=true; removedCount++;
-      // pulling this one physical bolt frees exactly one physical hole — that
-      // credit goes to its primary (topmost) owner's bucket — but it un-pins
+      // pulling this one physical bolt frees exactly one physical hole - that
+      // credit goes to its primary (topmost) owner's bucket - but it un-pins
       // EVERY plank sharing this cell, so all of their lockedRemaining drop
       st[owners[0]].emptyOwn++;
       owners.forEach(pi=>{ st[pi].lockedRemaining--; if(st[pi].lockedRemaining===0) st[pi].released=true; });
@@ -606,7 +675,7 @@ function isLevelSolvableCapacity(lvl){
   }
   return removedCount===screws.length;
 }
-// the raw (row,col) cells a bar spec occupies — same formula as mkPlank's
+// the raw (row,col) cells a bar spec occupies - same formula as mkPlank's
 // bar branch, kept in sync deliberately (used to pre-check overlap BEFORE a
 // real plank object is built)
 function specCells(spec){
@@ -635,11 +704,11 @@ function generateLevel(seed, plankCount){
     const cand={r,c,len,dir};
     const candCells=specCells(cand);
     // a legitimate lattice crossing shares exactly ONE cell with any other
-    // single plank — that's the intended "layered board" mechanic (one
+    // single plank - that's the intended "layered board" mechanic (one
     // shared screw, both bodies still each fully visible everywhere else).
     // Sharing TWO OR MORE cells with the same other plank means the two run
     // parallel/coincident over that whole stretch, so one body is drawn
-    // completely on top of the other for its entire shared length — the
+    // completely on top of the other for its entire shared length - the
     // lower one is then invisible until it's freed and starts moving, which
     // reads to the player as a plank teleporting into existence out of
     // nowhere right as it falls (found by testing/user report, not a
@@ -654,12 +723,12 @@ function generateLevel(seed, plankCount){
       if(shared===1) crossingPartners.push(si);
     }
     if(overlapsTooMuch) continue;
-    // color must never collide with a plank this one actually crosses —
+    // color must never collide with a plank this one actually crosses -
     // random assignment with no such check regularly gave two crossing
     // planks the exact same color (only 6 colors total, no anti-collision),
     // which makes them visually blend into what reads as one bent shape at
     // their shared screw. Pulling one out then looks like the other
-    // "materializes" once it's finally distinguishable — the very bug this
+    // "materializes" once it's finally distinguishable - the very bug this
     // fixes (found by testing/user report: 3 of 5 planks in one real
     // generated level shared the identical color).
     const forbiddenColors=new Set(crossingPartners.map(si=>specs[si].color));
@@ -674,7 +743,7 @@ function generateLevel(seed, plankCount){
   const built = buildLevel('Board #'+seed, specs);
   if(!isLevelSolvableCapacity(built)) return generateLevel(seed+7919, plankCount);
   // a board with too few crossings is just a handful of isolated planks
-  // sitting next to each other — no shared screws pulling on more than one
+  // sitting next to each other - no shared screws pulling on more than one
   // plank at a time, no real interaction between pieces, which reads as
   // flat/uninteresting compared to the reference genre's layered boards
   // (item: "number of intersections" from the design audit). Require at
@@ -685,7 +754,7 @@ function generateLevel(seed, plankCount){
   return built;
 }
 
-/* hand-authored tutorial levels — teach: single plank, independent planks,
+/* hand-authored tutorial levels - teach: single plank, independent planks,
    one crossing, a diagonal "bowtie" crossing, then combine both crossing types */
 const HAND_LEVELS=[
   [ {r:3,c:0,len:2,dir:'h',color:'#e08a2e'} ],
@@ -697,12 +766,12 @@ const HAND_LEVELS=[
 ];
 // Pass 10 (procedural generation) now covers the new world-coordinate plate/screw
 // model too (see generateV2Level, buildV2LevelFromSpecs, isV2LevelSolvableCapacity
-// further down) — the menu is back up to a full level count. The grid model's own
+// further down) - the menu is back up to a full level count. The grid model's own
 // HAND_LEVELS/generateLevel/buildLevel are left completely intact and untouched
 // below; they're simply not reachable from getLevel anymore, kept only as
 // reference/fallback.
 const TOTAL_LEVELS=300;
-// grid dimensions AND plate count both grow as the player advances — not a
+// grid dimensions AND plate count both grow as the player advances - not a
 // fixed 3x8 lattice forever. Cols grow slowly (board gets wider), rows grow
 // faster (board gets taller/denser), and plate count is capped against the
 // lattice's actual capacity so generation never has to fight an impossible
@@ -717,10 +786,10 @@ function difficultyForLevelV2(idx){
 }
 function getLevel(idx){
   if(idx<V2_LEVELS.length) return V2_LEVELS[idx]();
-  // grid-based, like the reference games — matches generateV2Level's own
+  // grid-based, like the reference games - matches generateV2Level's own
   // lattice model, just with the lattice SIZE scaling per level instead of a
   // permanently fixed 3x8. (generateV2LevelFreeform, the earlier no-lattice
-  // generator, stays in the file fully intact, just unreached — same
+  // generator, stays in the file fully intact, just unreached - same
   // "don't delete, stop using" pattern as the grid model itself.)
   const {cols,rows,plateCount}=difficultyForLevelV2(idx);
   LATTICE_COLS=cols; LATTICE_ROWS=rows;
@@ -741,9 +810,11 @@ function resize(){
   layoutWorldBoard(w,h);
 }
 function layoutBoard(w,h){
-  const topGap=86, bottomGap=70, sidePad=28;
+  const topGap = h < 450 ? 40 : (h < 600 ? 50 : 60);
+  const bottomGap = h < 450 ? 34 : (h < 600 ? 42 : 50);
+  const sidePad=Math.max(8, Math.min(28, w*0.05));
   // the card drawn in drawBoardBase() has its OWN outer frame padding
-  // (cell*0.55) beyond the grid itself — reserve room for that too, or the
+  // (cell*0.55) beyond the grid itself - reserve room for that too, or the
   // card can overlap the top/bottom bars instead of sitting cleanly between
   // them. framePad depends on cell, and cell depends on the space left after
   // framePad, so converge it in a couple of passes.
@@ -756,11 +827,11 @@ function layoutBoard(w,h){
     cell=Math.max(20,Math.min(availW/GRID_COLS, availH/GRID_ROWS));
   }
   // with only 3 columns against 8 rows, the row height (not column width) is
-  // almost always the tighter constraint — there's horizontal slack left
+  // almost always the tighter constraint - there's horizontal slack left
   // over. Spread the columns a little wider than a strictly square cell would
   // (capped at whatever width is actually available), so the board isn't
   // sitting narrower than it needs to be. Hole/plank/screw SIZES still key
-  // off the row-driven `cell` — only the horizontal spacing grows.
+  // off the row-driven `cell` - only the horizontal spacing grows.
   const colPitch = Math.min(cell*1.28, availW/GRID_COLS);
   const boardW=colPitch*GRID_COLS, boardH=cell*GRID_ROWS;
   const totalV=h-topGap-bottomGap;
@@ -779,7 +850,7 @@ function roundRectPath(c,x,y,w,h,r){
   c.closePath();
 }
 
-/* wood grain — drawn once to an offscreen canvas per colour/size and blitted, so
+/* wood grain - drawn once to an offscreen canvas per colour/size and blitted, so
    we never recompute the noisy strokes every frame */
 const grainCache={};
 function getGrain(color,w,h){
@@ -804,7 +875,7 @@ function getGrain(color,w,h){
   grainCache[key]=c;
   return c;
 }
-// the planks get their own, more visibly wavy grain than the board — the
+// the planks get their own, more visibly wavy grain than the board - the
 // board's subtle grain was already right and shouldn't change, but the
 // planks were reading closer to flat colour than "wood"
 function getPlankGrain(color,w,h){
@@ -829,7 +900,7 @@ function getPlankGrain(color,w,h){
   grainCache[key]=c;
   return c;
 }
-// the pale/grey plank colour reads as sheet metal, not wood — give it its own
+// the pale/grey plank colour reads as sheet metal, not wood - give it its own
 // tight brushed-metal texture (fine directional streaks + a soft diagonal
 // specular band) instead of wood grain, cached the same way
 const METAL_COLOR='#aeb4bc';
@@ -861,7 +932,7 @@ function getBrushedMetal(color,w,h){
 
 /* ------------------------------------------------------------ rendering --------- */
 // the board card's own outer frame rect (position+size of the padded card
-// drawBoardBase paints) — factored out so drawPlankHoleCutout can repaint
+// drawBoardBase paints) - factored out so drawPlankHoleCutout can repaint
 // the exact same board texture at a hole's world position without
 // duplicating drawBoardBase itself
 function boardFrameRect(){
@@ -890,11 +961,11 @@ function drawBoardBase(){
   roundRectPath(ctx,fx,fy,fw,fh,radius); ctx.stroke();
   ctx.restore();
 }
-/* a recessed circular socket carved into wood — used both for the board's own
+/* a recessed circular socket carved into wood - used both for the board's own
    structural mounting holes and for each plank's per-screw countersink. Draws
    relative to whatever transform is currently active (world space for board
    holes, or an already-translated/rotated plank-local space for countersinks). */
-// a real recessed hole, contained entirely within its own circle — no shadow
+// a real recessed hole, contained entirely within its own circle - no shadow
 // bleeding out into the surrounding wood. Just a gentle depth gradient inside:
 // dark at the back, a touch lighter right at the rim.
 function drawSocketHole(x,y,r,alpha){
@@ -910,18 +981,18 @@ function drawSocketHole(x,y,r,alpha){
   ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2);
   ctx.fillStyle=hole; ctx.fill();
   // a soft dark counter-shadow on the lower-right, opposite where the light
-  // hits — pushes the far wall deeper for more contrast/pop
+  // hits - pushes the far wall deeper for more contrast/pop
   const shade=ctx.createRadialGradient(r*0.4,r*0.4,0, r*0.4,r*0.4,r*0.9);
   shade.addColorStop(0,'rgba(0,0,0,.22)');
   shade.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=shade; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
-  // the dark inner rim edge, all the way around — the lip where the hole
+  // the dark inner rim edge, all the way around - the lip where the hole
   // meets the wood, in shadow
   ctx.strokeStyle='rgba(0,0,0,.32)';
   ctx.lineWidth=Math.max(1,r*0.075);
   ctx.beginPath(); ctx.arc(0,0,r-ctx.lineWidth/2,0,Math.PI*2); ctx.stroke();
   // a bright thin bevel catching light, upper-left only, drawn on top of the
-  // dark rim — so the lip reads as raised/catching light there, not just a
+  // dark rim - so the lip reads as raised/catching light there, not just a
   // flat dark outline all the way round
   ctx.strokeStyle='rgba(255,224,170,.3)';
   ctx.lineWidth=Math.max(1,r*0.055);
@@ -929,32 +1000,32 @@ function drawSocketHole(x,y,r,alpha){
   ctx.stroke();
   ctx.restore();
 }
-// a plank's OWN countersink — distinct from drawSocketHole (used for the
+// a plank's OWN countersink - distinct from drawSocketHole (used for the
 // board's structural mounting holes, which are genuinely deep/dark). Two
 // earlier attempts painted an APPROXIMATION of the board's color (a flat
-// tan fill, then a shaded tan gradient) — both still read as "a painted
+// tan fill, then a shaded tan gradient) - both still read as "a painted
 // patch," not genuinely transparent. This instead re-paints the ACTUAL
 // board texture (same cached grain image + vignette drawBoardBase itself
-// uses) at the hole's real world position — a true "see the real board
+// uses) at the hole's real world position - a true "see the real board
 // through here," pixel-matched, not a guessed color.
 //
 // Called from inside the plank's own translated/rotated/scaled draw
 // transform (lx,ly are LOCAL coordinates in that space, matching every
 // other per-hole draw call). The clip circle is set here, in that local
-// space, so it lands correctly wherever the hole visually sits on screen —
+// space, so it lands correctly wherever the hole visually sits on screen -
 // canvas bakes a clip path into device space the instant clip() runs, so it
 // keeps working even after the transform is reset below. worldX/worldY
 // (from getHoleWorldPosition, the same authority collision/physics uses)
 // are what actually get painted: resetting to the base device transform
 // and drawing the board's real texture at its real, unrotated world
-// position — never rotated/scaled along with the plank — is what makes a
+// position - never rotated/scaled along with the plank - is what makes a
 // spinning/falling plank's hole still show the stationary board correctly
 // underneath it, exactly like a real hole would.
 function drawPlankHoleCutout(lx,ly,r,worldX,worldY){
   ctx.save();
   ctx.translate(lx,ly);
   ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.clip();
-  ctx.setTransform(DPR,0,0,DPR,0,0); // back to the same base transform resize() sets — everything from here is in real board/screen coordinates, not plank-local ones
+  ctx.setTransform(DPR,0,0,DPR,0,0); // back to the same base transform resize() sets - everything from here is in real board/screen coordinates, not plank-local ones
   const {fx,fy,fw,fh}=boardFrameRect();
   ctx.fillStyle='#f0dcae';
   ctx.fillRect(worldX-r-2,worldY-r-2,r*2+4,r*2+4);
@@ -964,18 +1035,18 @@ function drawPlankHoleCutout(lx,ly,r,worldX,worldY){
   vign.addColorStop(0,'rgba(0,0,0,0)'); vign.addColorStop(1,'rgba(60,32,12,.22)');
   ctx.fillStyle=vign; ctx.fillRect(fx,fy,fw,fh);
   // a thin dark rim so it still reads as an edge/hole rather than a
-  // seamless patch of board — kept subtle, since the point is "cut through
+  // seamless patch of board - kept subtle, since the point is "cut through
   // to the board," not "recessed" (that's drawSocketHole's job)
   ctx.strokeStyle='rgba(0,0,0,.3)';
   ctx.lineWidth=Math.max(1,r*0.12);
   ctx.beginPath(); ctx.arc(worldX,worldY,r-ctx.lineWidth/2,0,Math.PI*2); ctx.stroke();
   ctx.restore();
 }
-// draws a screw head at whatever the CURRENT canvas transform's origin is —
+// draws a screw head at whatever the CURRENT canvas transform's origin is -
 // works both in world space (deco slots, in-flight screws) and inside a
 // plank's own translate+rotate context (settled occupants), since the
 // translate/rotate here simply compose on top of whatever's already active.
-// Flat pale-cream disc + thin ring + bold black X — matches the reference's
+// Flat pale-cream disc + thin ring + bold black X - matches the reference's
 // simple wood-toned bolt head, not a shiny brass ball.
 function drawScrewVisual(x,y,rot,r,bright,idleSeed){
   ctx.save();
@@ -998,12 +1069,12 @@ function drawScrewVisual(x,y,rot,r,bright,idleSeed){
   ctx.restore();
 }
 // draws a screw at its real WORLD position/rotation, regardless of what
-// transform is currently active — used for a settled screw sitting inside a
+// transform is currently active - used for a settled screw sitting inside a
 // plank's own rotated/translated draw context (drawBarPlank/drawTriPlank).
 // Without this, the screw's on-screen rotation compounds the host plank's
 // own angle: the exact same bolt reads as an "X" on a horizontal/vertical
-// plank but visually becomes a "+" on a ~45°-oriented diagonal one (an X
-// rotated 45° IS a +) — same object, inconsistent look, which reads as "two
+// plank but visually becomes a "+" on a ~45Â°-oriented diagonal one (an X
+// rotated 45Â° IS a +) - same object, inconsistent look, which reads as "two
 // different kinds of marker" and made a still-LOCKED, still-structural bolt
 // on a diagonal plank easy to mistake for something inert (found via user
 // report: a plank that still had one real support looked like nothing was
@@ -1015,7 +1086,7 @@ function drawScrewVisualWorld(worldX,worldY,rot,r,bright,idleSeed){
   drawScrewVisual(worldX,worldY,rot,r,bright,idleSeed);
   ctx.restore();
 }
-// deco slots: every unused grid cell — always visible, always functional.
+// deco slots: every unused grid cell - always visible, always functional.
 // Draws the recessed hole, and if a screw has permanently parked there,
 // draws it full-size/full-colour (no special "parked" look at all).
 function drawDecoSlots(lvl){
@@ -1025,23 +1096,23 @@ function drawDecoSlots(lvl){
     drawSocketHole(x,y,r);
     if(ds.occupant){
       // occupancy is reserved the instant a destination is chosen, but it
-      // should only actually APPEAR here once it's finished travelling —
+      // should only actually APPEAR here once it's finished travelling -
       // otherwise it'd double-draw (once sitting here, once animating in)
       const s=screwsById[ds.occupant];
       if(s && s.state==='REMOVED') drawScrewVisual(x,y,s.rot||0,boardRect.cell*0.15,true,(s.rot||0)*37);
     }
   }
 }
-// finds the nearest currently-EMPTY slot anywhere on the board — any other
+// finds the nearest currently-EMPTY slot anywhere on the board - any other
 // PINNED plank's vacated cell, or any deco slot. Returns null if the board is
 // completely full, which is exactly what makes a screw un-removable.
-// a hole (plank or deco) is BLOCKED — not a real placement target — while
+// a hole (plank or deco) is BLOCKED - not a real placement target - while
 // some OTHER plank's body is currently physically sitting on top of it.
 // This can happen any time a plank falls: a FREE plank's
 // polygon sweeps across the board and can end up visually covering a
 // completely unrelated hole underneath it. Without this check, a screw
 // could be "placed" into a spot a moving board is currently occupying (or
-// about to settle onto), which reads as exactly the bug it is — the hole
+// about to settle onto), which reads as exactly the bug it is - the hole
 // looked available, but something is physically in the way. The hole's own
 // owning plank is excluded (a hole is naturally inside its own plank).
 function isHoleBlockedByPlank(x,y,ownerPlank){
@@ -1049,19 +1120,19 @@ function isHoleBlockedByPlank(x,y,ownerPlank){
     if(other===ownerPlank || other.state==='GONE') continue;
     // plankCorePolygon, not plankWorldPolygon: the latter's cosmetic rounded-
     // end overshoot falsely blocks holes that sit just past a plank's last
-    // real screw with no actual wood over them — see plankCorePolygon's
+    // real screw with no actual wood over them - see plankCorePolygon's
     // comment for the confirmed false-positive rate
     if(pointInConvexPolygon({x,y}, plankCorePolygon(other))) return true;
   }
   return false;
 }
 // a cell shared between planks (a lattice crossing) is modeled as ONE
-// logical hole/screw slot, synced across every owning plank's own index —
+// logical hole/screw slot, synced across every owning plank's own index -
 // which is only physically true while all of those planks' holes actually
 // still coincide in world space. That holds automatically while the shared
 // screw is still LOCKED (it's what's holding them together there), but once
 // it's pulled, each owning plank is free to move independently and their
-// holes at that cell can diverge — at which point "the same slot" is no
+// holes at that cell can diverge - at which point "the same slot" is no
 // longer one physical location, it's two. Offering it as a placement target
 // then is ambiguous: locateScrew's scan resolves to whichever owning plank
 // happens to come first, which may not be the one the player actually
@@ -1083,7 +1154,7 @@ function isSharedCellCoherent(plank,index){
 }
 // unlike isSharedCellCoherent (true for a non-shared hole too, since "not
 // diverged" trivially holds), this is only true while this hole is ACTUALLY
-// a lattice crossing still sitting exactly on top of another plank's hole —
+// a lattice crossing still sitting exactly on top of another plank's hole -
 // used purely for the render decision below: a plank's own countersink is
 // drawn as a translucent cutout (shows its own grain through, rather than a
 // flat painted board-style socket) EXCEPT at a still-coincident crossing,
@@ -1106,13 +1177,13 @@ function findEmptySlotWorld(fromX,fromY,excludePlank,excludeIndex){
   for(const p of level.planks){
     if(p.state!=='PINNED') continue;
     // a plank that's ACTUALLY physically free right now (see
-    // beginPhysicalFreedom) — genuinely moving, even if the puzzle-capacity
-    // gate hasn't yet let it leave — has holes that are a moving target, not
+    // beginPhysicalFreedom) - genuinely moving, even if the puzzle-capacity
+    // gate hasn't yet let it leave - has holes that are a moving target, not
     // a sane place to send another screw. Checking `_physFree` here (not
     // merely "zero of its own screws still LOCKED") matters: while the
     // screw that just dropped it to zero is still visually mid-unscrew
     // (LIFTING), updatePlankPhysics's ownScrewSettling guard holds this
-    // plank genuinely motionless and `_physFree` hasn't been set yet — that
+    // plank genuinely motionless and `_physFree` hasn't been set yet - that
     // brief window's holes are perfectly valid, static targets, and
     // excluding them anyway silently made "click an obviously still hole"
     // do nothing (found by testing/user report). The level
@@ -1121,21 +1192,21 @@ function findEmptySlotWorld(fromX,fromY,excludePlank,excludeIndex){
     // `released` flag), so this never removes real capacity a solution needs.
     //
     // BUT: "physically free" and "currently moving" are not the same thing.
-    // A `_physFree` plank that has already come to rest — touching an
-    // obstacle, velocity zeroed by stepFreeBody's own contact resolution —
+    // A `_physFree` plank that has already come to rest - touching an
+    // obstacle, velocity zeroed by stepFreeBody's own contact resolution -
     // is exactly as stable a target as any PINNED plank's hole; it just
     // hasn't been puzzle-released yet. Blanket-excluding every `_physFree`
     // plank forever (not just while it's actually in motion) recreates the
     // same "click an obviously still hole and nothing happens" bug the
-    // comment above already fixed once for the mid-removal case — this
+    // comment above already fixed once for the mid-removal case - this
     // closes the same gap one level further, for the free-but-now-resting
     // case (isPlankSettled, defined near getActiveSupports below).
     if(p._physFree && !isPlankSettled(p)) continue;
     for(let i=0;i<p.slotOccupant.length;i++){
       if(p.slotOccupant[i]!==null) continue;
-      if(p===excludePlank && i===excludeIndex) continue; // the screw's own home it's leaving right now — not a real destination
-      if(!isSharedCellCoherent(p,i)) continue; // a lattice-crossing hole whose owning planks have physically diverged — ambiguous, not a real single destination
-      const {x,y}=getHoleWorldPosition(p,i); // the hole's CURRENT position — live, not a cached/static one, even though a still-supported plank never actually moves
+      if(p===excludePlank && i===excludeIndex) continue; // the screw's own home it's leaving right now - not a real destination
+      if(!isSharedCellCoherent(p,i)) continue; // a lattice-crossing hole whose owning planks have physically diverged - ambiguous, not a real single destination
+      const {x,y}=getHoleWorldPosition(p,i); // the hole's CURRENT position - live, not a cached/static one, even though a still-supported plank never actually moves
       if(isHoleBlockedByPlank(x,y,p)) continue; // another moving plank is currently sitting on top of this hole
       const d=Math.hypot(fromX-x,fromY-y);
       if(d<bestD){ bestD=d; best={type:'plank',plank:p,index:i,x,y}; }
@@ -1152,23 +1223,46 @@ function findEmptySlotWorld(fromX,fromY,excludePlank,excludeIndex){
   return best;
 }
 // hit-tests a tap against every currently-empty hole, for the player to
-// choose where a lifted bolt goes — unlike findEmptySlotWorld this is bounded
+// choose where a lifted bolt goes - unlike findEmptySlotWorld this is bounded
 // to a comfortable tap radius, not "nearest no matter how far"
 function pickEmptyHole(pt){
   if(!level || !liftedScrew) return null;
   const R=boardRect.cell*0.5*1.3;
   let best=null,bestD=Infinity;
+  // Always honor the screw's original hole first, even if that plank has
+  // already started releasing. That makes a "lift and place it right back"
+  // tap behave like a true return to home instead of falling through to a
+  // board hole just because the plank is no longer PINNED.
+  const srcLoc=liftedScrew._liftSrc;
+  if(srcLoc){
+    if(srcLoc.type==='plank' && srcLoc.plank){
+      const srcPos=getHoleWorldPosition(srcLoc.plank, srcLoc.index);
+      const srcD=Math.hypot(pt.x-srcPos.x, pt.y-srcPos.y);
+      if(srcD<R){
+        return {type:'plank', plank:srcLoc.plank, index:srcLoc.index, x:srcPos.x, y:srcPos.y, isSource:true};
+      }
+    } else if(srcLoc.type==='deco'){
+      const ds=level.decoSlots[srcLoc.index];
+      if(ds){
+        const srcPos=cellToXY(ds.row, ds.col);
+        const srcD=Math.hypot(pt.x-srcPos.x, pt.y-srcPos.y);
+        if(srcD<R){
+          return {type:'deco', index:srcLoc.index, x:srcPos.x, y:srcPos.y, isSource:true};
+        }
+      }
+    }
+  }
   // the player CAN deliberately place a bolt back in the hole it just came
-  // from if they tap there — that's a valid (if pointless) choice, not a bug.
+  // from if they tap there - that's a valid (if pointless) choice, not a bug.
   // The earlier real bug was the release timing (fixed separately in
   // checkPlankRelease) that could silently strand a bolt back home without
   // the player choosing it; this function no longer needs to guard against it.
   for(const p of level.planks){
     if(p.state!=='PINNED') continue;
-    if(p._physFree && !isPlankSettled(p)) continue; // see findEmptySlotWorld — only a STILL-MOVING free plank's holes are excluded, not a zero-support one that's already come to rest or is merely on capacity-hold
+    if(p._physFree && !isPlankSettled(p)) continue; // see findEmptySlotWorld - only a STILL-MOVING free plank's holes are excluded, not a zero-support one that's already come to rest or is merely on capacity-hold
     for(let i=0;i<p.slotOccupant.length;i++){
       if(p.slotOccupant[i]!==null) continue;
-      if(!isSharedCellCoherent(p,i)) continue; // see findEmptySlotWorld — a diverged lattice-crossing hole isn't a real single destination
+      if(!isSharedCellCoherent(p,i)) continue; // see findEmptySlotWorld - a diverged lattice-crossing hole isn't a real single destination
       const {x,y}=getHoleWorldPosition(p,i); // live position via the shared authority, not the plank's static grid cell (items 13/39/67)
       if(isHoleBlockedByPlank(x,y,p)) continue; // another moving plank is currently sitting on top of this hole
       const d=Math.hypot(pt.x-x,pt.y-y);
@@ -1199,7 +1293,7 @@ function drawBarPlank(p){
   const len=Math.hypot(bx-ax,by-ay)+boardRect.cell*0.9;
   const thick=boardRect.cell*0.48;
   const angle=Math.atan2(by-ay,bx-ax);
-  // very subtle idle "settling" breath — amplitude is tiny on purpose, this
+  // very subtle idle "settling" breath - amplitude is tiny on purpose, this
   // should read as "physical object", not as an obviously animated one
   const idleBreath = p.state==='PINNED' ? 1+Math.sin(idleT*0.7+p.wobbleSeed)*0.004 : 1;
   const introScale = p.introScale!=null ? p.introScale : 1;
@@ -1207,7 +1301,7 @@ function drawBarPlank(p){
   ctx.save();
   if(p.sagAngle){
     // rotate the whole already-positioned plank around its remaining locked
-    // pin(s) — the standard "rotate about an arbitrary pivot" trick: move the
+    // pin(s) - the standard "rotate about an arbitrary pivot" trick: move the
     // pivot to the origin, rotate, move it back, then draw normally
     ctx.translate(p.sagPivotX,p.sagPivotY);
     ctx.rotate(p.sagAngle);
@@ -1216,7 +1310,7 @@ function drawBarPlank(p){
   ctx.translate(midx,midy);
   ctx.rotate(angle+ ((p.state==='RELEASING'||p._physFree)? p.releaseWobble : 0) + (p.jiggle||0));
   ctx.scale(introScale*squash.x, introScale*squash.y*idleBreath);
-  // a moderate rounded end — not a full stadium/capsule shape
+  // a moderate rounded end - not a full stadium/capsule shape
   const r=thick*0.3;
   ctx.shadowColor='rgba(0,0,0,.5)';
   ctx.shadowBlur=8+p.layer*2;
@@ -1232,11 +1326,11 @@ function drawBarPlank(p){
   ctx.globalAlpha=1;
   ctx.restore();
   // a countersunk hole at every one of this plank's cells, PLUS whichever
-  // screw currently occupies that slot — its own still-pinning screw, a
+  // screw currently occupies that slot - its own still-pinning screw, a
   // foreign screw that parked here after its own home plank vacated, or
   // nothing if genuinely empty. Because this is drawn inside the plank's own
   // transform, a parked foreign screw automatically rides along if the plank
-  // later swings/slides — and disappears the instant this function returns
+  // later swings/slides - and disappears the instant this function returns
   // early on GONE, exactly matching "the hole and its passenger leave together."
   const coreLen=Math.hypot(bx-ax,by-ay);
   const n=p.cells.length;
@@ -1248,7 +1342,7 @@ function drawBarPlank(p){
     // a plank's own countersink is a real cutout through to the board's own
     // wood (drawPlankHoleCutout) rather than the board's deep dark socket,
     // EXCEPT at a still-coincident lattice crossing (isCoincidentSharedHole)
-    // — there, two overlapping cutouts would show through to whatever's
+    // - there, two overlapping cutouts would show through to whatever's
     // behind BOTH planks and look wrong, so that one stays the normal socket.
     const wp=getHoleWorldPosition(p,i);
     if(isCoincidentSharedHole(p,i)) drawSocketHole(lx, 0, holeR);
@@ -1257,22 +1351,22 @@ function drawBarPlank(p){
     const s=screwsById[occId];
     if(!s) continue;
     if(s.state==='LOCKED'){
-      // still actively pinning this plank — subject to the usual stacking/dim rule
+      // still actively pinning this plank - subject to the usual stacking/dim rule
       const top=getTopScrewAt(level,s.row,s.col);
       const isTop = top && top.id===s.id;
       const baseR=boardRect.cell*0.15;
       const idleBob = (isTop) ? Math.sin(idleT*1.6+(s.rot||0)*37)*boardRect.cell*0.006 : 0;
       const scale=(isTop?1:0.72)*(s.pressScale||1)*(s.hintScale||1);
-      // world-space draw (drawScrewVisualWorld) — see its comment: keeps
+      // world-space draw (drawScrewVisualWorld) - see its comment: keeps
       // the bolt reading as the same X regardless of this plank's own angle
       drawScrewVisualWorld(wp.x, wp.y+idleBob, s.rot||0, baseR*scale, isTop, (s.rot||0)*37);
     } else if(s.state==='REMOVED'){
-      // fully settled here, permanently — full size, full colour, no special
+      // fully settled here, permanently - full size, full colour, no special
       // treatment, whether it's a foreign screw or this exact plank's own
       // bolt placed back into its own original hole
       drawScrewVisualWorld(wp.x, wp.y, s.rot||0, boardRect.cell*0.15, true, (s.rot||0)*37);
     }
-    // else: LIFTING/WAITING/TRAVELING — the in-flight pass draws it instead
+    // else: LIFTING/WAITING/TRAVELING - the in-flight pass draws it instead
   }
   // just a clean outline for definition
   ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.lineWidth=1.6;
@@ -1280,7 +1374,7 @@ function drawBarPlank(p){
   ctx.restore();
 }
 // builds a rounded, slightly outward-inflated path through a set of
-// centroid-relative points — used for the triangle piece so it reads as a
+// centroid-relative points - used for the triangle piece so it reads as a
 // solid wedge with the same rounded-edge language as the bar pieces, not a
 // sharp-cornered polygon
 function roundedPolygonPath(c,pts,outset,radius){
@@ -1303,7 +1397,7 @@ function roundedPolygonPath(c,pts,outset,radius){
   }
   c.closePath();
 }
-// a triangular "wedge" piece — 3 non-collinear screws instead of a straight
+// a triangular "wedge" piece - 3 non-collinear screws instead of a straight
 // bar, matching the reference's triangle pieces. Drawn centered on its own
 // centroid (rather than a two-endpoint axis, since a triangle has no single
 // natural length-axis) so release/wobble/intro animation still just works.
@@ -1368,7 +1462,7 @@ function drawTriPlank(p){
 }
 
 // mid-flight screws (LIFTING off their home, or TRAVELING to their new
-// parking slot) don't belong to any slot right now — they're drawn in their
+// parking slot) don't belong to any slot right now - they're drawn in their
 // own explicit world-space position, independent of the plank/deco system.
 // getScrewWorldPosition() is the single authoritative source for that
 // position (same in-flight math, reused, not reimplemented) so the rendered
@@ -1392,7 +1486,7 @@ function render(lvl){
   }
   drawBoardBase();
   drawDecoSlots(lvl);
-  // a falling (RELEASING) plank is dropping off the board's surface — it
+  // a falling (RELEASING) plank is dropping off the board's surface - it
   // should visibly pass BEHIND every piece still actually resting on the
   // board, regardless of its own static puzzle layer, not fly on top of
   // everything as it tumbles past. Still-active planks keep their normal
@@ -1409,12 +1503,12 @@ function render(lvl){
   if(DEBUG_PHYSICS) drawDebugPhysics(lvl);
   ctx.restore();
 }
-// developer/debug overlay (item 32) — off by default, toggled with the 'D'
+// developer/debug overlay (item 32) - off by default, toggled with the 'D'
 // key. Shows exactly what the solver is reasoning about: each plank's actual
 // collision polygon, its center of mass, its support points while STATIC,
-// and its velocity/angular-velocity while FREE — so a bad physics frame can
+// and its velocity/angular-velocity while FREE - so a bad physics frame can
 // be diagnosed by looking at the numbers, not by guessing.
-// the plank's TRUE current world COM — base per-cell average, offset, THEN
+// the plank's TRUE current world COM - base per-cell average, offset, THEN
 // rotated by sagAngle (the STATIC residual-lean relax, if any), exactly like
 // plankWorldPolygon composes its corner points. Used only by the debug
 // overlay: the live physics formulas deliberately keep working from the
@@ -1428,19 +1522,19 @@ function plankWorldCenterOfMass(p){
   if(p.sagAngle) com=rotateAroundPoint(com,p.sagPivotX,p.sagPivotY,p.sagAngle);
   return com;
 }
-let lastPointerPt=null; // set on every pointerdown — purely for the debug overlay's hit-radius ring
+let lastPointerPt=null; // set on every pointerdown - purely for the debug overlay's hit-radius ring
 function drawDebugPhysics(lvl){
   ctx.save();
   ctx.font='10px monospace';
-  // MAGENTA — every screw's actual current world position, in EVERY state
-  // (locked, parked, mid-flight) — the single ground truth for "is the
+  // MAGENTA - every screw's actual current world position, in EVERY state
+  // (locked, parked, mid-flight) - the single ground truth for "is the
   // clickable/physical screw where the player actually sees it drawn"
   ctx.fillStyle='#ff5fd6';
   for(const s of lvl.screws){
     const {x,y}=getScrewWorldPosition(s);
     ctx.beginPath(); ctx.arc(x,y,2,0,Math.PI*2); ctx.fill();
   }
-  // YELLOW — every currently-LOCKED screw, i.e. every point that can act as
+  // YELLOW - every currently-LOCKED screw, i.e. every point that can act as
   // a foreign bolt obstacle to some OTHER plank (drawn first so each plank's
   // own GREEN support marker draws on top of it where the two coincide)
   ctx.strokeStyle='#ffd23f';
@@ -1453,20 +1547,20 @@ function drawDebugPhysics(lvl){
   for(const p of lvl.planks){
     if(p.state==='GONE') continue;
     const poly=plankWorldPolygon(p);
-    // BLUE (or orange/red depending on state) — plate collision boundary
+    // BLUE (or orange/red depending on state) - plate collision boundary
     ctx.strokeStyle = p.state==='RELEASING' ? '#ff5252' : (p._physFree ? '#ff9f4f' : '#4fc3f7');
     ctx.lineWidth=1.5;
     ctx.beginPath();
     poly.forEach((pt,i)=> i===0 ? ctx.moveTo(pt.x,pt.y) : ctx.lineTo(pt.x,pt.y));
     ctx.closePath(); ctx.stroke();
-    // WHITE — every hole center on this plate, occupied or not
+    // WHITE - every hole center on this plate, occupied or not
     ctx.fillStyle='#ffffff';
     ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=1;
     for(let i=0;i<p.cells.length;i++){
       const {x,y}=getHoleWorldPosition(p,i);
       ctx.beginPath(); ctx.arc(x,y,3.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
     }
-    // RED — actual current center of mass
+    // RED - actual current center of mass
     const {x:comX,y:comY}=plankWorldCenterOfMass(p);
     ctx.fillStyle='#ff5252';
     ctx.beginPath(); ctx.arc(comX,comY,3.5,0,Math.PI*2); ctx.fill();
@@ -1476,24 +1570,24 @@ function drawDebugPhysics(lvl){
       ctx.beginPath(); ctx.moveTo(comX,comY); ctx.lineTo(comX+p.phys.vx*0.15, comY+p.phys.vy*0.15); ctx.stroke();
       ctx.fillStyle=vecColor;
       const tag = p._physFree && p.state!=='RELEASING' ? ' [free, gated by puzzle]' : '';
-      ctx.fillText('v=('+p.phys.vx.toFixed(0)+','+p.phys.vy.toFixed(0)+') ω='+p.phys.angularVelocity.toFixed(2)+tag, comX+8, comY+14);
+      ctx.fillText('v=('+p.phys.vx.toFixed(0)+','+p.phys.vy.toFixed(0)+') Ï‰='+p.phys.angularVelocity.toFixed(2)+tag, comX+8, comY+14);
     }
-    // GREEN — this plate's own active structural support points
+    // GREEN - this plate's own active structural support points
     const supports=getActiveSupports(p);
     ctx.fillStyle='#59c97a';
     for(const i of supports){
       const {x,y}=getHoleWorldPosition(p,i);
       ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fill();
     }
-    // ORANGE — the predicted (unclamped) motion this frame attempted,
+    // ORANGE - the predicted (unclamped) motion this frame attempted,
     // before the predict/test/clamp solver backed it off to a safe
-    // stop — makes it visible exactly how far it WOULD have gone
+    // stop - makes it visible exactly how far it WOULD have gone
     if(p._debugPredicted){
       ctx.strokeStyle='rgba(255,159,79,.8)'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
       ctx.beginPath(); ctx.moveTo(comX,comY); ctx.lineTo(p._debugPredicted.x,p._debugPredicted.y); ctx.stroke();
       ctx.setLineDash([]);
     }
-    // CYAN — the actual first-contact point that stopped this frame's
+    // CYAN - the actual first-contact point that stopped this frame's
     // attempted motion, plus a CONTACT label (item 42)
     if(p._debugContact){
       ctx.fillStyle='#4fe3ff';
@@ -1509,7 +1603,7 @@ function drawDebugPhysics(lvl){
     ctx.fillStyle='rgba(255,255,255,.9)';
     ctx.fillText(p.phys.mode+' supports='+supports.length+(p._touchingScrew?' [touching]':''), comX+8, comY-18);
   }
-  // PURPLE — the last pointer-down's actual hit-test radius, so a tap that
+  // PURPLE - the last pointer-down's actual hit-test radius, so a tap that
   // "should" have hit a screw/hole but didn't is immediately diagnosable
   if(lastPointerPt){
     ctx.strokeStyle='rgba(190,120,255,.85)'; ctx.lineWidth=1.5;
@@ -1521,18 +1615,18 @@ function drawDebugPhysics(lvl){
 }
 
 /* =====================================================================================
-   WORLD-COORDINATE PLATE/HOLE/SCREW MODEL — migration passes 1-4 (see the approved
+   WORLD-COORDINATE PLATE/HOLE/SCREW MODEL - migration passes 1-4 (see the approved
    plan). This is a parallel system living alongside the original grid/cell model
    above, which is left completely untouched (mkPlank/buildLevel/generateLevel/
    cellToXY/computeDecoSlots/etc. all still exist, still work, are simply never
-   called while a V2 level is loaded — see getLevel below). A "V2" level
+   called while a V2 level is loaded - see getLevel below). A "V2" level
    (level.engine==='v2') is built from:
      - plates: arbitrary world-space rigid bodies (x,y,width,height,rotation,holes[])
-     - screws: EXPLICIT {plates:[...], holeRefs:[...]} relationships — never inferred
+     - screws: EXPLICIT {plates:[...], holeRefs:[...]} relationships - never inferred
        from grid-cell coincidence
      - boardHoles: an explicit fixed list, not "every unused grid cell"
    and physics/render/input/collision are rewritten against this shape.
-   All positions/sizes here are in WORLD units (see WORLD below) — a fixed logical
+   All positions/sizes here are in WORLD units (see WORLD below) - a fixed logical
    size independent of screen size. Only rendering ever converts to screen pixels
    (via a single ctx.scale(boardScale) transform), and only input ever converts
    screen pixels back to world units (screenToWorld) for hit-testing. Physics and
@@ -1545,22 +1639,24 @@ let boardScale=1, boardOriginX=0, boardOriginY=0;
 function worldToScreen(x,y){ return { x:boardOriginX+x*boardScale, y:boardOriginY+y*boardScale }; }
 function screenToWorld(x,y){ return { x:(x-boardOriginX)/boardScale, y:(y-boardOriginY)/boardScale }; }
 function layoutWorldBoard(w,h){
-  const topGap=86, bottomGap=70, sidePad=28;
-  const availW=w-sidePad*2, availH=h-topGap-bottomGap;
+  const topGap = h < 450 ? 40 : (h < 600 ? 50 : 60);
+  const bottomGap = h < 450 ? 34 : (h < 600 ? 42 : 50);
+  const sidePad=Math.max(8, Math.min(28, w*0.05)), pad=20;
+  const availW=w-sidePad*2-pad*2, availH=h-topGap-bottomGap-pad*2;
   boardScale=Math.max(0.1, Math.min(availW/WORLD.width, availH/WORLD.height));
   const boardW=WORLD.width*boardScale, boardH=WORLD.height*boardScale;
   boardOriginX=(w-boardW)/2;
-  boardOriginY=topGap+(availH-boardH)/2;
+  boardOriginY=topGap+pad+(availH-boardH)/2;
 }
 
 // ---- plate model ---------------------------------------------------------------
 // the single authority for a plate's LOCAL (unrotated, centered on its own origin)
-// geometry — renderer, physics, collision, input and debug all build on this, never
+// geometry - renderer, physics, collision, input and debug all build on this, never
 // approximate it separately. This is the real-geometry version of what
 // plankWorldPolygon's own comments already aspired to (grid model, above).
 function getPlateLocalPolygon(plate){
   if(plate.shape==='tri'){
-    // a triangle plate's polygon IS its own (local) hole positions — same "wedge
+    // a triangle plate's polygon IS its own (local) hole positions - same "wedge
     // through its own pins" idea as the grid model's triangle planks
     return plate.holes.map(h=>({x:h.x,y:h.y}));
   }
@@ -1600,14 +1696,14 @@ function getPlateWorldCOM(plate){
     y: b.y + localCOM.x*sin + localCOM.y*cos,
   };
 }
-// world-space polygon (WORLD units) — the authoritative shape for physics/collision
+// world-space polygon (WORLD units) - the authoritative shape for physics/collision
 function plateWorldPolygon(plate){
   const b=plate.body, cos=Math.cos(b.angle), sin=Math.sin(b.angle);
   return getPlateLocalPolygon(plate).map(pt=>({ x:b.x+pt.x*cos-pt.y*sin, y:b.y+pt.x*sin+pt.y*cos }));
 }
 function plateHoleById(plate,holeId){ return plate.holes.find(h=>h.id===holeId); }
 // the single source of truth for where a specific hole on a plate ACTUALLY is right
-// now, in WORLD units — the plate model's equivalent of getPlateHoleWorldPosition above,
+// now, in WORLD units - the plate model's equivalent of getPlateHoleWorldPosition above,
 // built on real local coordinates + rotation instead of a grid-derived frame
 function getPlateHoleWorldPosition(plate,holeId){
   const hole=plateHoleById(plate,holeId), b=plate.body;
@@ -1623,7 +1719,7 @@ function createPlate(id,config){
     state:'PINNED', // puzzle-facing: PINNED | RELEASING | GONE
     introScale:1,
     body:{
-      x:config.x, y:config.y, angle:config.rotation||0, // ONE authoritative transform —
+      x:config.x, y:config.y, angle:config.rotation||0, // ONE authoritative transform -
       vx:0, vy:0, angularVelocity:0,
       mass:1, inertia:1, mode:'STATIC',
     },
@@ -1638,7 +1734,7 @@ function createPlate(id,config){
 }
 
 // ---- screws ------------------------------------------------------------------
-// screws are plain data objects — see buildV2Level1 for the exact shape:
+// screws are plain data objects - see buildV2Level1 for the exact shape:
 // {id,radius,state,plates:[id,...],holeRefs:[{plateId,holeId}],rot,x,y,...anim fields}
 // No grid-cell scan anywhere: a screw's physical relationships are authored data.
 function screwHoleRefFor(screw,plateId){ return screw.holeRefs.find(r=>r.plateId===plateId); }
@@ -1656,7 +1752,7 @@ function locateScrewV2(screw){
   return null; // mid-flight
 }
 // the single source of truth for where a screw ACTUALLY is right now, whatever
-// state it's in — the plate model's equivalent of getScrewWorldPosition above
+// state it's in - the plate model's equivalent of getScrewWorldPosition above
 function getScrewWorldPositionV2(screw, structuralOnly=false){
   if(structuralOnly) return getScrewStructuralAnchorV2(screw);
   
@@ -1677,7 +1773,7 @@ function getScrewWorldPositionV2(screw, structuralOnly=false){
     return {x:screw.x,y:screw.y};
   }
   
-  // LIFTING/WAITING/TRAVELING — mid-flight, driven by the same in-flight fields
+  // LIFTING/WAITING/TRAVELING - mid-flight, driven by the same in-flight fields
   // drawInFlightScrewV2 renders from, so collision/debug always matches what's drawn
   const loc=screw._liftSrc;
   let base = {x:screw.x, y:screw.y};
@@ -1716,7 +1812,7 @@ function setHoleOccupant(plateId,holeId,screwId){
 }
 
 // ---- structural connection / supports -----------------------------------------
-// screw.plates/holeRefs ARE the physical relationship now — replaces the grid
+// screw.plates/holeRefs ARE the physical relationship now - replaces the grid
 // model's cell-coincidence-based structurallyLinked()
 function arePlatesConnected(a,b){
   return level.screws.some(s=> s.state==='LOCKED' && s.plates.includes(a.id) && s.plates.includes(b.id));
@@ -1759,15 +1855,15 @@ function getPhysicalMountsV2(plate){
 // ---- collision -----------------------------------------------------------------
 // every currently-solid screw obstacle a polygon overlaps right now, excluding this
 // plate's OWN currently-locked support screws (a HINGED plate's own remaining pivot
-// screw is not a foreign obstacle to itself — same rule as the grid model's
+// screw is not a foreign obstacle to itself - same rule as the grid model's
 // findScrewHits, just driven by getActiveSupportsV2 instead of a screwIds array scan)
 // closest point ON THE PLATE'S OWN BOUNDARY to a given world point (the screw
-// center) — used as the actual contact point for collision response instead
+// center) - used as the actual contact point for collision response instead
 // of the screw center itself. The screw center is the obstacle's location,
 // not where the two bodies actually touch; using it as the lever arm origin
 // gives every off-center hit a distorted torque. Walking the polygon's edges
 // and clamping the projection onto each segment gives the real nearest
-// boundary point (Problem #4 — contact point is too approximate).
+// boundary point (Problem #4 - contact point is too approximate).
 function closestPointOnPolygon(px,py,poly){
   let best=null, bestDistSq=Infinity;
   for(let i=0;i<poly.length;i++){
@@ -1805,20 +1901,21 @@ function findObstacleHitsV2(selfPlate, poly){
     if(p.id===selfPlate.id || p.layer!==selfPlate.layer) continue;
     if(arePlatesConnected(p, selfPlate)) continue;
     const pPoly=plateWorldPolygon(p);
-    if(polygonsIntersect(poly, pPoly)){
-      const res=findDeepestPolygonIntersection(poly, pPoly);
-      if(res){
-        const contact = closestPointOnPolygon(res.contact.x, res.contact.y, poly);
-        hits.push({normal:res.normal, depth:res.depth, sx:res.contact.x, sy:res.contact.y, cx:contact.x, cy:contact.y});
-      }
+    // Use the SAT helper already present in this file instead of relying on
+    // a missing polygon-intersection wrapper. This keeps the V2 physics path
+    // from crashing the render loop when two plates overlap.
+    const res=satPolygonPolygon(poly, pPoly);
+    if(res){
+      const contact = closestPointOnPolygon(res.cx, res.cy, poly);
+      hits.push({normal:res.normal, depth:res.depth, sx:res.cx, sy:res.cy, cx:contact.x, cy:contact.y});
     }
   }
   return hits;
 }
-// crude, shape-agnostic moment-of-inertia estimate (mass 1) — see the grid model's
+// crude, shape-agnostic moment-of-inertia estimate (mass 1) - see the grid model's
 // identical rationale above (plankMomentOfInertiaFactor)
 function plateMomentOfInertia(p){
-  const poly=getPlateLocalPolygon(p); // already centered on the plate's own origin — no offset needed
+  const poly=getPlateLocalPolygon(p); // already centered on the plate's own origin - no offset needed
   let sum=0;
   for(const v of poly) sum += v.x*v.x+v.y*v.y;
   return Math.max(1,sum/poly.length);
@@ -1829,7 +1926,7 @@ const GRAVITY_V2=900, FREE_LINEAR_DAMPING_V2=1.1, FREE_ANGULAR_DAMPING_V2=1.4, H
 function isPlateSettledV2(p){ return Math.abs(p.body.vx)<2 && Math.abs(p.body.vy)<2; }
 // sets body.x/y/angle from a hinge rotation delta, using the pivot/offset/base-angle
 // captured once when this plate first dropped to exactly one support (see
-// updatePlatePhysics) — the same "rotate an arbitrary pivot" trick the grid model
+// updatePlatePhysics) - the same "rotate an arbitrary pivot" trick the grid model
 // used via a separate sagAngle/sagPivot overlay, expressed directly on body instead
 function applyHingeDelta(p,delta){
   const cos=Math.cos(delta), sin=Math.sin(delta);
@@ -2025,6 +2122,17 @@ function stepPlateUnified(p, dt) {
   const SUBSTEPS = clamp(Math.ceil(speed / 180), 8, 12);
   const subDt = dt / SUBSTEPS;
   let lastHits = [];
+
+  if (p.state === 'PINNED' && Math.abs(p.body.angularVelocity) < 0.05 && Math.abs(p.body.vx) < 0.1 && Math.abs(p.body.vy) < 0.1) {
+    const supports = getActiveSupportsV2(p);
+    if (supports.length === 1) {
+      const joints = buildStructuralJointsV2(p);
+      if (joints.length === 1 && p.body.y < joints[0].anchorY) {
+        p.body.angularVelocity += (p.body.x % 2 > 1 ? 0.2 : -0.2);
+      }
+    }
+  }
+
   for (let sub = 0; sub < SUBSTEPS; sub++) {
     lastHits = simulatePlateStepV2(p, subDt, 0);
   }
@@ -2066,8 +2174,8 @@ function stepPlateUnified(p, dt) {
 }
 // ---- debug: "between two bolts" clearance test (spec-mandated harness) ---------
 // Builds a synthetic bolt pair at a chosen gap and a synthetic rectangular plate,
-// and checks — using the SAME collision primitives the live solver uses, not a
-// simplified stand-in — whether the plate is reported as clear/blocked at each
+// and checks - using the SAME collision primitives the live solver uses, not a
+// simplified stand-in - whether the plate is reported as clear/blocked at each
 // gap size. This exists purely to catch an "arbitrary bolt-touch means stop"
 // regression: there must be no such rule, only real geometric clearance.
 function runGapClearanceTestV2(){
@@ -2075,7 +2183,7 @@ function runGapClearanceTestV2(){
   // "gap" = center-to-center distance between the two bolts. The true clear/
   // blocked boundary is where the bolts' edges exactly meet the plate's
   // edges: gap === plateW + 2*screwR, zero overlap, correctly "clear" (a
-  // tangent touch is not a penetration) — not an arbitrary "touching = stop".
+  // tangent touch is not a penetration) - not an arbitrary "touching = stop".
   const cases=[
     {label:'WIDE GAP',         gap:plateW+2*screwR+60, expect:'pass'},
     {label:'BARELY CLEAR',     gap:plateW+2*screwR+4,  expect:'pass'},
@@ -2096,7 +2204,7 @@ function runGapClearanceTestV2(){
     allOk=allOk&&ok;
     console.log((ok?'OK  ':'FAIL')+' '+c.label+' (gap='+c.gap.toFixed(1)+'px): expected '+c.expect+', got '+result);
   }
-  console.log(allOk?'--- all gap clearance cases passed ---':'--- gap clearance test FAILED — investigate collision primitives ---');
+  console.log(allOk?'--- all gap clearance cases passed ---':'--- gap clearance test FAILED - investigate collision primitives ---');
   toast(allOk?'Gap test: all passed (console)':'Gap test: FAILED (see console)');
   return allOk;
 }
@@ -2154,9 +2262,9 @@ function runPhysicsRegressionSuiteV2(){
   toast(ok?'Physics regression suite: all passed':'Physics regression suite: FAILED');
   return ok;
 }
-// a real object doesn't teleport into motion the instant a support disappears —
+// a real object doesn't teleport into motion the instant a support disappears -
 // there's a beat where load transfers before gravity visibly takes over. This
-// plays a tiny cosmetic tilt via the tween engine, purely visual — body.x/y/
+// plays a tiny cosmetic tilt via the tween engine, purely visual - body.x/y/
 // angle themselves are never touched here, only p._reactionTilt (added into
 // drawPlateV2's rotate call, same pattern as p.jiggle). Critically (Problem
 // #13/#14) it must NOT pause real physics integration to do this: the rigid
@@ -2166,7 +2274,7 @@ function triggerReactionBeat(p){
   // removed per user request
 }
 // coming to rest against a real obstacle shouldn't read as hitting an invisible
-// wall — a tiny (sub-pixel-scale, in world units) settle vibration on the purely
+// wall - a tiny (sub-pixel-scale, in world units) settle vibration on the purely
 // cosmetic p.jiggle field (never the authoritative body.angle) before it goes
 // fully still.
 function triggerSettleVibration(p){
@@ -2264,16 +2372,23 @@ function checkPlateReleaseV2(plateId){
 }
 function releasePlateV2(p){
   p.state='RELEASING';
-  if(!p._physFree){ p._physFree=true; p.body.mode='FREE'; sndRelease(); }
+  if(!p._physFree){ 
+    p._physFree=true; 
+    p.body.mode='FREE'; 
+    if (Math.abs(p.body.angularVelocity) < 0.5) {
+      p.body.angularVelocity += (p.wobbleSeed > 5 ? 0.2 : -0.2);
+    }
+    sndRelease(); 
+  }
   if(reduceMotion){ p.state='GONE'; checkWinV2(); }
 }
 // a hole should reveal itself the INSTANT nothing is physically covering that
-// spot anymore — not wait for whichever plate used to be there to fully exit
+// spot anymore - not wait for whichever plate used to be there to fully exit
 // the screen. A hinging or already-free plate can swing/slide away from its
 // own original mount point long before it actually leaves the board (or
 // while it never leaves at all, e.g. reduceMotion or a plate resting nearby),
 // so this checks EVERY plate's own recorded home positions (finishV2Level's
-// _homeX/_homeY) every frame, live — not once, tied to a state transition —
+// _homeX/_homeY) every frame, live - not once, tied to a state transition -
 // and reclaims any that are no longer covered by ANY currently-active plate.
 // Bug this fixes: holes only appearing once a plate scrolled fully offscreen,
 // instead of the moment it actually cleared that spot.
@@ -2285,7 +2400,7 @@ function updateHoleReclamationV2(){
   }
 }
 function checkWinV2(){
-  if(!level || liftedScrewV2) return;
+  if(!level || liftedScrewV2 || gameState!=='playing') return;
   if(level.plates.every(p=>p.state==='GONE')){
     gameState='won';
     celebrateWin();
@@ -2295,7 +2410,7 @@ function checkWinV2(){
 
 // ---- input / hole targeting -------------------------------------------------------
 let liftedScrewV2=null;
-// A hole only counts as free if NO other plate's body overlaps it at all —
+// A hole only counts as free if NO other plate's body overlaps it at all -
 // checking just the hole's exact center point missed the common case of a
 // plate edge grazing across a hole (e.g. a bar plank crossing diagonally
 // near, but not precisely through, a hole's center): the point-in-polygon
@@ -2304,42 +2419,62 @@ let liftedScrewV2=null;
 // blocked. Testing the hole as a small disc (its real rendered radius)
 // against the plate polygon via SAT catches that overlap correctly.
 const HOLE_BLOCK_RADIUS_V2=11;
+function isBoardHoleExposedThroughPlateV2(x,y,plate){
+  if(!plate || plate.state==='GONE') return false;
+  return plate.holes.some(h=>{
+    const pos=getPlateHoleWorldPosition(plate,h.id);
+    return Math.hypot(pos.x-x,pos.y-y)<=HOLE_ALIGNMENT_TOLERANCE_V2;
+  });
+}
 function isHoleBlockedByPlateV2(x,y,ignorePlateIds){
   const ignoreList = Array.isArray(ignorePlateIds) ? ignorePlateIds : (ignorePlateIds ? [ignorePlateIds] : []);
   for(const other of level.plates){
     if(ignoreList.includes(other.id) || other.state==='GONE') continue;
-    if(satCirclePolygon(x,y,HOLE_BLOCK_RADIUS_V2,plateWorldPolygon(other))) return true;
+    if(satCirclePolygon(x,y,HOLE_BLOCK_RADIUS_V2,plateWorldPolygon(other)) && !isBoardHoleExposedThroughPlateV2(x,y,other)) return true;
   }
   return false;
 }
 const HOLE_ALIGNMENT_TOLERANCE_V2=12;
+function isPlaceableBoardHoleV2(boardHole){
+  // Plate-home holes are stored alongside true board holes, but only become
+  // fair destinations once the board actually exposes them.
+  return !!boardHole && boardHole._visuallyExposed !== false;
+}
 function validateScrewDestinationV2(screw, boardHole){
   if(!screw || !boardHole) return {valid:false, reason:'missing'};
+  if(!isPlaceableBoardHoleV2(boardHole)) return {valid:false, reason:'hidden', boardHole};
   if(boardHole.occupant!==null && boardHole.occupant!==screw.id) return {valid:false, reason:'occupied', boardHole};
-  const boardPos={x:boardHole.x,y:boardHole.y};
-  const covering=[];
-  const aligned=[];
-  for(const plate of level.plates){
-    if(plate.state==='GONE') continue;
-    if(!pointInConvexPolygon(boardPos, plateWorldPolygon(plate))) continue;
-    covering.push(plate);
-    const matches=[];
-    for(const hole of plate.holes){
-      const holePos=getPlateHoleWorldPosition(plate,hole.id);
-      if(Math.hypot(holePos.x-boardPos.x,holePos.y-boardPos.y)<=HOLE_ALIGNMENT_TOLERANCE_V2){
-        matches.push({plateId:plate.id,holeId:hole.id,plate,hole,world:holePos});
-      }
+  if(isHoleBlockedByPlateV2(boardHole.x,boardHole.y,null)) return {valid:false, reason:'blocked', boardHole};
+  return {valid:true, reason:'ok', boardHole, placementX:boardHole.x, placementY:boardHole.y, coveringPlates:[], alignedPlateHoles:[]};
+}
+function getLiftSourceRefsV2(screw){
+  const src=screw && screw._liftSrc;
+  if(!src) return [];
+  if(src.type==='plateStack') return src.hostPlates.map(hp=>({plateId:hp.plateId, holeId:hp.holeId}));
+  if(src.type==='plate') return [{plateId:src.plateId, holeId:src.holeId}];
+  return [];
+}
+function setLiftSourceSealStateV2(screw,state){
+  for(const ref of getLiftSourceRefsV2(screw)){
+    const plate=platesByIdV2[ref.plateId];
+    const hole=plate ? plateHoleById(plate, ref.holeId) : null;
+    if(hole){
+      hole._sealedState = state;
+      hole._sealedBy = state ? screw.id : null;
     }
-    if(!matches.length){
-      return {valid:false, reason:'misaligned', boardHole, coveringPlate:plate};
-    }
-    aligned.push(...matches);
   }
-  return {valid:true, reason:'ok', boardHole, placementX:boardPos.x, placementY:boardPos.y, coveringPlates:covering, alignedPlateHoles:aligned};
+}
+function findLiftSourceMatchV2(screw, plateId, holeId){
+  const src=screw && screw._liftSrc;
+  if(!src) return null;
+  if(src.type==='plateStack') return src.hostPlates.find(hp=>hp.plateId===plateId && hp.holeId===holeId) || null;
+  if(src.type==='plate' && src.plateId===plateId && src.holeId===holeId) return {plateId, holeId};
+  return null;
 }
 function findEmptySlotWorldV2(fromX,fromY,screw){
   let best=null,bestD=Infinity;
   for(const bh of level.boardHoles){
+    if(!isPlaceableBoardHoleV2(bh)) continue;
     if(bh.occupant!==null && bh.occupant!==screw.id) continue;
     const validation=validateScrewDestinationV2(screw,bh);
     if(!validation.valid) continue;
@@ -2352,7 +2487,20 @@ function pickEmptyHoleV2(worldPt){
   if(!level || !liftedScrewV2) return null;
   const R=28;
   let best=null,bestD=Infinity;
+  for(const ref of getLiftSourceRefsV2(liftedScrewV2)){
+    const plate=platesByIdV2[ref.plateId];
+    if(!plate || plate.state==='GONE') continue;
+    const hole=plateHoleById(plate, ref.holeId);
+    if(!hole) continue;
+    const pos=getPlateHoleWorldPosition(plate, ref.holeId);
+    const d=Math.hypot(worldPt.x-pos.x, worldPt.y-pos.y);
+    if(d<R && d<bestD){
+      bestD=d;
+      best={type:'undo', plate, plateId:plate.id, holeId:ref.holeId, hole, x:pos.x, y:pos.y};
+    }
+  }
   for(const bh of level.boardHoles){
+    if(!isPlaceableBoardHoleV2(bh)) continue;
     if(bh.occupant!==null && bh.occupant!==liftedScrewV2.id) continue;
     const validation=validateScrewDestinationV2(liftedScrewV2,bh);
     if(!validation.valid) continue;
@@ -2397,7 +2545,7 @@ function deniedFeedbackPlateV2(plate){
 }
 // beginLiftV2/placeScrewInHoleV2 mirror the grid model's beginLift/placeScrewInHole
 // beat-for-beat (press -> unscrew -> spin -> rise -> pop -> wait -> travel -> land),
-// reusing the same tween engine, sounds and particle system — deliberately NO
+// reusing the same tween engine, sounds and particle system - deliberately NO
 // squash/jiggle/chip-particle release effects (matches the "no animation on
 // freeing" decision made earlier for the grid model). Particle/glint positions are
 // converted world->screen (worldToScreen) since the particle system itself is
@@ -2411,16 +2559,18 @@ function beginLiftV2(s){
   if(s.state==='LOCKED'){
     for(const ref of s.holeRefs){
       const p = platesByIdV2[ref.plateId];
-      if(p && plateHoleById(p, ref.holeId).occupant===s.id) liftedFromPlates.push(p.id);
-    }
+    if(p && plateHoleById(p, ref.holeId).occupant===s.id) liftedFromPlates.push(p.id);
+  }
   } else if(s.state==='REMOVED' && s.currentLocation && s.currentLocation.type==='plateStack'){
     for(const hp of s.currentLocation.hostPlates) liftedFromPlates.push(hp.plateId);
   } else if(s.state==='REMOVED' && s.currentLocation && s.currentLocation.type==='plate'){
     liftedFromPlates.push(s.currentLocation.plateId);
   }
   s._liftSrcPlates = liftedFromPlates;
+  setLiftSourceSealStateV2(s, 'undoable');
   history.push({v2:true, screwId:s.id, srcType:loc ? loc.type : null, srcPlateId:loc && loc.type==='plateStack'?loc.hostPlates[0].plateId:(loc && loc.type==='plate'?loc.plateId:null), srcHoleId:loc && loc.type==='plateStack'?loc.hostPlates[0].holeId:(loc && loc.type==='plate'?loc.holeId:null)});
   movesUsed++;
+  startLevelTimer();
   const now=performance.now();
   comboCount = (now-lastRemovalAt<900) ? Math.min(6,comboCount+1) : 0;
   lastRemovalAt=now;
@@ -2432,7 +2582,7 @@ function beginLiftV2(s){
   const baseSpin=Math.PI*2*2.2;
     s._sourceCleared = false;
     // thread extraction: rotation leads, rise lags and eases in hard (most of the
-    // upward motion happens in the back half) — reads as "unscrewing, then
+    // upward motion happens in the back half) - reads as "unscrewing, then
     // clearing the material" rather than "popping up".
     addAnimator(reduceMotion?90:230, Ease.outCubic, t=>{
       s.animRot=t*baseSpin; s.animY=-Math.pow(t,1.6)*16; s.animScale=1+t*0.14;
@@ -2475,42 +2625,40 @@ function beginLiftV2(s){
     }, 'remove_'+s.id);
   }
   function resolvePlacementV2(screw, rawHole){
-    let boardHole = rawHole.type==='board' ? rawHole.hole : null;
-    if(!boardHole){
-      const pos = rawHole.type==='plate' ? getPlateHoleWorldPosition(rawHole.plate || platesByIdV2[rawHole.plateId], rawHole.holeId) : null;
-      if(pos){
-        boardHole = level.boardHoles.find(bh=>Math.hypot(bh.x-pos.x,bh.y-pos.y)<=2) || null;
-      }
+    if(rawHole.type==='undo'){
+      const match=findLiftSourceMatchV2(screw, rawHole.plateId, rawHole.holeId);
+      if(!match) return { valid: false };
+      const plate=rawHole.plate || platesByIdV2[rawHole.plateId];
+      const pos=plate ? getPlateHoleWorldPosition(plate, rawHole.holeId) : null;
+      const boardHole = pos ? level.boardHoles.find(bh=>Math.hypot(bh.x-pos.x,bh.y-pos.y)<=2) || null : null;
+      if(!boardHole) return { valid: false };
+      if(boardHole.occupant!==null && boardHole.occupant!==screw.id) return {valid:false, reason:'occupied', boardHole};
+      const sourceRefs=getLiftSourceRefsV2(screw);
+      return {
+        valid: true,
+        boardHole,
+        boardHoleId: boardHole.id,
+        isStructural: true,
+        isUndo: true,
+        hostPlates: sourceRefs,
+        primaryHost: sourceRefs.length > 0 ? sourceRefs[0] : null,
+        sourcePlateId: rawHole.plateId,
+        sourceHoleId: rawHole.holeId,
+        worldX: pos ? pos.x : boardHole.x,
+        worldY: pos ? pos.y : boardHole.y
+      };
     }
+    const boardHole = rawHole.type==='board' ? rawHole.hole : null;
     const validation = validateScrewDestinationV2(screw, boardHole);
     if(!validation.valid) return { valid: false };
-
-    let isStructural = false;
-    if(boardHole.id === screw._originalBoardMountId){
-      const validRefs = screw.holeRefs.filter(ref=>{
-        const p=platesByIdV2[ref.plateId];
-        if(!p || p.state==='GONE') return false;
-        const pPos=getPlateHoleWorldPosition(p, ref.holeId);
-        return Math.hypot(pPos.x-boardHole.x,pPos.y-boardHole.y)<=HOLE_ALIGNMENT_TOLERANCE_V2;
-      });
-      isStructural = validRefs.length > 0;
-    }
-    
-    let hostPlates = [];
-    if (validation.alignedPlateHoles && validation.alignedPlateHoles.length > 0) {
-      hostPlates = validation.alignedPlateHoles.map(m => ({
-        plateId: m.plateId,
-        holeId: m.holeId
-      }));
-    }
-    
     return {
       valid: true,
       boardHole: boardHole,
       boardHoleId: boardHole.id,
-      isStructural: isStructural,
-      hostPlates: hostPlates,
-      primaryHost: hostPlates.length > 0 ? hostPlates[0] : null,
+      isStructural: false,
+      isUndo: false,
+      hostPlates: [],
+      primaryHost: null,
       worldX: boardHole.x,
       worldY: boardHole.y
     };
@@ -2519,8 +2667,8 @@ function beginLiftV2(s){
   function commitPlacementResultV2(screw, placement){
     screw.state = placement.isStructural ? 'LOCKED' : 'REMOVED';
     screw._destinationBoardId = null;
-    
-    if(placement.hostPlates.length > 0) {
+
+    if(placement.isUndo){
        screw.currentLocation = {
          type: 'plateStack',
          boardHoleId: placement.boardHoleId,
@@ -2533,15 +2681,17 @@ function beginLiftV2(s){
            if(h) h.occupant = screw.id;
          }
        }
+       setLiftSourceSealStateV2(screw, null);
     } else {
        screw.currentLocation = {
          type: 'board',
          boardHoleId: placement.boardHoleId
        };
+       if(screw._liftSrc && screw._liftSrc.type !== 'board') setLiftSourceSealStateV2(screw, 'permanent');
     }
     placement.boardHole.occupant = screw.id;
-    
-    if(placement.isStructural){
+
+    if(placement.isStructural && !placement.isUndo){
       const structuralRefs = screw.holeRefs.filter(ref=>{
         const p=platesByIdV2[ref.plateId];
         if(!p || p.state==='GONE') return false;
@@ -2555,13 +2705,10 @@ function beginLiftV2(s){
   function placeScrewInHoleV2(hole){
     const s=liftedScrewV2;
     if(!s) return;
-    
     const placement = resolvePlacementV2(s, hole);
     if(!placement.valid){
-      sndDenied();
       return;
     }
-    
     placement.boardHole.occupant=s.id;
     s._destinationBoardId = placement.boardHoleId;
     
@@ -2646,7 +2793,10 @@ function drawWorldBoardBase(){
 function drawBoardHolesV2(lvl){
   const r=11;
   for(const bh of lvl.boardHoles){
-    drawSocketHole(bh.x,bh.y,r);
+    const blocked=isHoleBlockedByPlateV2(bh.x,bh.y,null);
+    // Keep the board visually consistent: covered holes should still look
+    // like normal board holes, even if the placement logic later rejects them.
+    drawSocketHole(bh.x,bh.y,r,1);
     if(bh.occupant){
       const s=screwsByIdV2[bh.occupant];
       if(!s) continue;
@@ -2662,6 +2812,28 @@ function drawBoardHolesV2(lvl){
     }
   }
 }
+function drawSealedPlateHole(x,y,r,undoable){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.clip();
+  const hole=ctx.createRadialGradient(0,0,r*0.08,0,0,r);
+  hole.addColorStop(0, undoable ? '#1c1410' : '#120d09');
+  hole.addColorStop(0.55, undoable ? '#2b2016' : '#17100b');
+  hole.addColorStop(1, undoable ? '#463728' : '#261b12');
+  ctx.fillStyle=hole;
+  ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=undoable ? 'rgba(255,228,170,.18)' : 'rgba(0,0,0,.35)';
+  ctx.lineWidth=Math.max(1,r*0.08);
+  ctx.beginPath(); ctx.arc(0,0,r-ctx.lineWidth/2,0,Math.PI*2); ctx.stroke();
+  ctx.fillStyle=undoable ? 'rgba(255,235,190,.08)' : 'rgba(0,0,0,.18)';
+  ctx.beginPath(); ctx.arc(0,0,r*0.18,0,Math.PI*2); ctx.fill();
+  if(undoable){
+    ctx.strokeStyle='rgba(255,240,200,.22)';
+    ctx.lineWidth=Math.max(1,r*0.05);
+    ctx.beginPath(); ctx.arc(0,-r*0.06,r*0.55,Math.PI*1.05,Math.PI*1.72); ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawPlateV2(p){
   if(p.state==='GONE') return;
   ctx.save();
@@ -2672,7 +2844,7 @@ function drawPlateV2(p){
   const radius = p.shape==='tri' ? 14 : Math.min(p.width,p.height)*0.28;
   // reverted: the fake-thickness offset duplicate (a darker copy drawn behind,
   // shifted a few px) read as a second plate sitting underneath, especially
-  // right at real crossings where two plates already legitimately overlap —
+  // right at real crossings where two plates already legitimately overlap -
   // confusing rather than helpful. Back to a plain single-layer fill, like before.
   ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=(8+p.layer*2)/boardScale; ctx.shadowOffsetY=(4+p.layer*0.8)/boardScale;
   if(p.shape==='tri') roundedPolygonPath(ctx,poly,16,radius);
@@ -2690,7 +2862,13 @@ function drawPlateV2(p){
   ctx.restore();
   const holeR=11;
   for(const h of p.holes){
-    drawSocketHole(h.x,h.y,holeR);
+    if(h.occupant){
+      drawSocketHole(h.x,h.y,holeR);
+    } else if(h._sealedState){
+      drawSealedPlateHole(h.x,h.y,holeR,h._sealedState==='undoable');
+    } else {
+      drawSocketHole(h.x,h.y,holeR);
+    }
     const occId=h.occupant;
     if(!occId) continue;
     const s=screwsByIdV2[occId];
@@ -2792,7 +2970,7 @@ function renderV2(lvl){
 }
 
 // ---- hand-authored V2 levels (pass 4, extended) ------------------------------------
-// shared helpers every level builder below uses — a screw is plain data with an
+// shared helpers every level builder below uses - a screw is plain data with an
 // explicit plates/holeRefs relationship (never inferred from grid-cell coincidence),
 // and finishing a level means: stamp _ownScrewIds onto each plate (the static "which
 // screws are structurally mine" list, mirroring the grid model's plank.screwIds) and
@@ -2806,10 +2984,10 @@ function finishV2Level(name,plates,screws,boardHoles){
   for(const p of plates){
     p._ownScrewIds=screws.filter(s=>s.plates.includes(p.id)).map(s=>s.id);
     // a real screw mounts through THIS plate's own hole down into the board
-    // beneath it — every plate hole has a genuine fixed board position under
+    // beneath it - every plate hole has a genuine fixed board position under
     // it, not just the lattice points nobody ever built on. Stamp each
     // hole's true home position now, before any physics has ever run (so
-    // this is still exactly the plate's authored, unmoved position) — used
+    // this is still exactly the plate's authored, unmoved position) - used
     // every frame by updateHoleReclamationV2 to reveal a board hole there the
     // instant nothing currently covers it, not just once a plate is GONE.
     for(const h of p.holes){
@@ -2867,10 +3045,10 @@ function finishV2Level(name,plates,screws,boardHoles){
 }
 function platesByIdLocal(plates,id){ return plates.find(p=>p.id===id); }
 
-// Level 1 — two plates, deliberately sharing one screw (s3, listed in BOTH plates'
+// Level 1 - two plates, deliberately sharing one screw (s3, listed in BOTH plates'
 // holeRefs) so pulling it un-pins both simultaneously. Plate A: 3 own screws
 // (3-support rigid -> 2 -> 1-support hinge around its real remaining hole ->
-// 0-support free fall). Plate B: 2 own screws, one of which IS the shared s3 —
+// 0-support free fall). Plate B: 2 own screws, one of which IS the shared s3 -
 // pulling s3 drops Plate A straight to 0 while only dropping Plate B to 1 (HINGED),
 // exercising "shared screw removal affects two plates differently" in one motion.
 function buildV2Level1(){
@@ -2891,8 +3069,8 @@ function buildV2Level1(){
   return finishV2Level('Test Level 1',[pA,pB],screws,boardHoles);
 }
 
-// Level 2 — three plates: the same L-crossing as level 1, plus an independent
-// (non-crossing) third bar lower on the board — exercises a plain 3->2->1->0
+// Level 2 - three plates: the same L-crossing as level 1, plus an independent
+// (non-crossing) third bar lower on the board - exercises a plain 3->2->1->0
 // plate with no shared screws at all, alongside a crossing pair.
 function buildV2Level2(){
   const pA=createPlate('pA',{shape:'bar', color:'#e08a2e', x:150,y:170, width:220,height:40, rotation:0, layer:0,
@@ -2918,12 +3096,11 @@ function buildV2Level2(){
   return finishV2Level('Test Level 2',[pA,pB,pC],screws,boardHoles);
 }
 
-// Level 3 — introduces a TRIANGLE plate (shape:'tri'), exercising
-// getPlateLocalPolygon's other branch (the polygon IS the hole positions
-// themselves), crossing one bar plate at a shared screw.
+// Level 3 - a simple crossing pair, keeping the tutorial set to bar plates
+// only while still showing a shared screw.
 function buildV2Level3(){
-  const pT=createPlate('pT',{shape:'tri', color:'#a8382e', x:160,y:200, rotation:0, layer:0,
-    holes:[{id:'hT1',x:-50,y:-30},{id:'hT2',x:50,y:-30},{id:'hT3',x:0,y:50}]});
+  const pT=createPlate('pT',{shape:'bar', color:'#a8382e', x:160,y:200, width:160,height:40, rotation:0, layer:0,
+    holes:[{id:'hT1',x:-60,y:0},{id:'hT2',x:0,y:0},{id:'hT3',x:60,y:0}]});
   const pD=createPlate('pD',{shape:'bar', color:'#d9a53c', x:160,y:250, width:200,height:40, rotation:0, layer:1,
     holes:[{id:'hD1',x:-90,y:0},{id:'hD2',x:0,y:0},{id:'hD3',x:90,y:0}]});
   const screws=[
@@ -2940,7 +3117,7 @@ function buildV2Level3(){
   return finishV2Level('Test Level 3',[pT,pD],screws,boardHoles);
 }
 
-// Level 4 — a three-plate CHAIN (A-B shared, B-C shared): pulling the two shared
+// Level 4 - a three-plate CHAIN (A-B shared, B-C shared): pulling the two shared
 // screws in sequence lets a support-count change cascade across three plates,
 // exercising multi-plate structural dependency, not just one crossing pair.
 function buildV2Level4(){
@@ -2964,17 +3141,17 @@ function buildV2Level4(){
 }
 const V2_LEVELS=[buildV2Level1,buildV2Level2,buildV2Level3,buildV2Level4];
 
-// ---- procedural generation (pass 10) — shape-based, world-coordinate ------------
-// A "lattice" is just an invisible grid of anchor POINTS in WORLD space — not a
+// ---- procedural generation (pass 10) - shape-based, world-coordinate ------------
+// A "lattice" is just an invisible grid of anchor POINTS in WORLD space - not a
 // grid-cell ownership model like the old GRID_COLS/GRID_ROWS system. Plates are
 // still real shapes with real width/height/rotation/holes (getPlateLocalPolygon
 // is what actually gets rendered/collided-against); the lattice is only used here,
 // at generation time, as a convenient way to (a) decide where holes land so two
 // plates can deliberately cross at an exact shared point, and (b) know which
 // leftover points become board holes. Once a level is built, nothing at runtime
-// ever looks at the lattice again — a generated plate is exactly as "real" as a
+// ever looks at the lattice again - a generated plate is exactly as "real" as a
 // hand-authored one.
-// mutable (not const) — the grid itself grows with difficulty (see
+// mutable (not const) - the grid itself grows with difficulty (see
 // difficultyForLevelV2/getLevel), not fixed at a single 3x8 size forever.
 // Set right before each synchronous generation call, never read concurrently.
 let LATTICE_COLS=3, LATTICE_ROWS=8;
@@ -2982,7 +3159,7 @@ function latticeToWorld(row,col){
   const cw=WORLD.width/LATTICE_COLS, ch=WORLD.height/LATTICE_ROWS;
   return { x:cw*(col+0.5), y:ch*(row+0.5) };
 }
-// the lattice cells a bar spec occupies — same formula the grid model's specCells
+// the lattice cells a bar spec occupies - same formula the grid model's specCells
 // uses, kept in sync deliberately (used to pre-check overlap before real plate
 // objects/geometry exist)
 function specCellsV2(spec){
@@ -3030,22 +3207,15 @@ function selectStrategicBoardHolesV2(candidates, desiredCount, anchors, rng, min
   }
   return picked;
 }
-// converts a batch of lattice specs (r,c,len,dir,color — plus dir:'tri') into REAL
+// converts a batch of lattice specs into REAL
 // plates/screws/boardHoles: world position, rotation and local hole offsets are all
 // derived once, here, from the lattice points those specs touch. Two (or more)
 // specs touching the same lattice point become ONE shared screw with multiple
-// holeRefs — the exact "physical relationship, not grid-cell coincidence" model
+// holeRefs - the exact "physical relationship, not grid-cell coincidence" model
 // pass 1-4 already established, generation just has to populate it correctly.
 function buildV2LevelFromSpecs(name,specs){
   const rng=mulberry32(hashStr(name));
   const plateWraps=specs.map((s,i)=>{
-    if(s.dir==='tri'){
-      const cellsRC=[{row:s.r,col:s.c},{row:s.r+s.len,col:s.c},{row:s.r+s.len,col:s.c+s.len}];
-      const worldPts=cellsRC.map(cc=>latticeToWorld(cc.row,cc.col));
-      const cx=(worldPts[0].x+worldPts[1].x+worldPts[2].x)/3, cy=(worldPts[0].y+worldPts[1].y+worldPts[2].y)/3;
-      const holes=worldPts.map((w,hi)=>({id:'h'+hi, x:w.x-cx, y:w.y-cy}));
-      return { plate:createPlate('p'+i,{shape:'tri',color:s.color,x:cx,y:cy,rotation:0,layer:i,holes}), cellsRC };
-    }
     const cellsRC=specCellsV2(s);
     const worldPts=cellsRC.map(cc=>latticeToWorld(cc.row,cc.col));
     const a=worldPts[0], b=worldPts[worldPts.length-1];
@@ -3088,7 +3258,7 @@ function buildV2LevelFromSpecs(name,specs){
   const boardHoles=selectStrategicBoardHolesV2(candidates, targetCount, anchors, rng, 60);
   return finishV2Level(name, plates, screws, boardHoles);
 }
-// fast, sufficient (not exhaustive) capacity+layering solvability check — a direct
+// fast, sufficient (not exhaustive) capacity+layering solvability check - a direct
 // port of the grid model's isLevelSolvableCapacity: this logic never actually
 // touched geometry (only hole COUNTS, owner-id lists, and a board-hole count), so
 // it translates onto the plate/screw model unchanged in spirit, just reading
@@ -3125,23 +3295,31 @@ function isV2LevelSolvableCapacity(lvl){
   }
   return removedCount===screws.length;
 }
-// the generator itself — same shape of algorithm as the grid model's
+// the generator itself - same shape of algorithm as the grid model's
 // generateLevel (random placement + reject-too-much-overlap + anti-same-color-
 // crossing + minimum-crossings retry + solvability retry), just emitting lattice
 // SPECS that buildV2LevelFromSpecs turns into real plate/screw geometry, and with
 // an occasional triangle thrown in for shape variety (per the SHAPES list request).
 function generateV2Level(seed,plateCount){
-  const rng=mulberry32(seed);
-  const specs=[]; const specCellCache=[]; let tries=0; let totalCrossings=0;
-  while(specs.length<plateCount && tries<plateCount*25){
-    tries++;
-    let cand,candCells;
-    if(specs.length>0 && rng()<0.18){
-      const len=1;
-      const r=Math.floor(rng()*(LATTICE_ROWS-len)), c=Math.floor(rng()*(LATTICE_COLS-len));
-      cand={r,c,len,dir:'tri'};
-      candCells=[{row:r,col:c},{row:r+len,col:c},{row:r+len,col:c+len}];
-    } else {
+  // FIX (was recursive): a rejected attempt (unsolvable board, or not enough
+  // crossings) used to call generateV2Level(seed', plateCount) again - a real
+  // extra stack frame per retry. On the larger/sparser boards later levels use,
+  // hitting the crossing quota can take dozens of unlucky attempts in a row,
+  // which could blow the call stack and THROW. loadLevel() has no try/catch
+  // around getLevel(), so that throw aborted level loading mid-way - the old
+  // `level` object was never replaced, the HUD/bottombar stayed hidden (already
+  // hidden for the win modal), and the player was stuck staring at the PREVIOUS
+  // level with no way to advance. This is almost certainly the "next level
+  // never shows up, board is from the past level" bug. A bounded while-loop
+  // retries exactly the same way but can never overflow the stack, and after a
+  // generous number of attempts it settles for any solvable board instead of
+  // insisting on the crossing quota, so level generation always succeeds.
+  let solvableFallback=null;
+  for(let attempt=0; attempt<60; attempt++){
+    const rng=mulberry32(seed+attempt*7919);
+    const specs=[]; const specCellCache=[]; let tries=0; let totalCrossings=0;
+    while(specs.length<plateCount && tries<plateCount*25){
+      tries++;
       const dirs=['h','v','dd','du'];
       const dir=dirs[Math.floor(rng()*dirs.length)];
       const len=2+Math.floor(rng()*2);
@@ -3150,46 +3328,51 @@ function generateV2Level(seed,plateCount){
       else if(dir==='v'){ r=Math.floor(rng()*(LATTICE_ROWS-len+1)); c=Math.floor(rng()*LATTICE_COLS); }
       else if(dir==='dd'){ r=Math.floor(rng()*(LATTICE_ROWS-len+1)); c=Math.floor(rng()*(LATTICE_COLS-len+1)); }
       else { r=len-1+Math.floor(rng()*(LATTICE_ROWS-len+1)); c=Math.floor(rng()*(LATTICE_COLS-len+1)); }
-      cand={r,c,len,dir};
-      candCells=specCellsV2(cand);
+      const cand={r,c,len,dir};
+      const candCells=specCellsV2(cand);
+      let overlapsTooMuch=false;
+      const crossingPartners=[];
+      for(let si=0; si<specCellCache.length; si++){
+        const otherCells=specCellCache[si];
+        let shared=0;
+        for(const cc of candCells) for(const oc of otherCells) if(cc.row===oc.row && cc.col===oc.col) shared++;
+        if(shared>1){ overlapsTooMuch=true; break; }
+        if(shared===1) crossingPartners.push(si);
+      }
+      if(overlapsTooMuch) continue;
+      const forbiddenColors=new Set(crossingPartners.map(si=>specs[si].color));
+      let color=PLANK_COLORS[Math.floor(rng()*PLANK_COLORS.length)];
+      for(let ct=0; forbiddenColors.has(color) && ct<12; ct++) color=PLANK_COLORS[Math.floor(rng()*PLANK_COLORS.length)];
+      specs.push({...cand,color});
+      specCellCache.push(candCells);
+      totalCrossings+=crossingPartners.length;
     }
-    let overlapsTooMuch=false;
-    const crossingPartners=[];
-    for(let si=0; si<specCellCache.length; si++){
-      const otherCells=specCellCache[si];
-      let shared=0;
-      for(const cc of candCells) for(const oc of otherCells) if(cc.row===oc.row && cc.col===oc.col) shared++;
-      if(shared>1){ overlapsTooMuch=true; break; }
-      if(shared===1) crossingPartners.push(si);
-    }
-    if(overlapsTooMuch) continue;
-    const forbiddenColors=new Set(crossingPartners.map(si=>specs[si].color));
-    let color=PLANK_COLORS[Math.floor(rng()*PLANK_COLORS.length)];
-    for(let ct=0; forbiddenColors.has(color) && ct<12; ct++) color=PLANK_COLORS[Math.floor(rng()*PLANK_COLORS.length)];
-    specs.push({...cand,color});
-    specCellCache.push(candCells);
-    totalCrossings+=crossingPartners.length;
+    const built=buildV2LevelFromSpecs('Board V2 #'+seed+'_'+attempt, specs);
+    const solvable=isV2LevelSolvableCapacity(built);
+    if(solvable && !solvableFallback) solvableFallback=built; // safety net: first solvable board, even if crossing quota isn't hit yet
+    const minCrossings=Math.max(1,Math.floor(plateCount/2));
+    if(solvable && totalCrossings>=minCrossings) return built;
   }
-  const built=buildV2LevelFromSpecs('Board V2 #'+seed, specs);
-  if(!isV2LevelSolvableCapacity(built)) return generateV2Level(seed+7919, plateCount);
-  const minCrossings=Math.max(1,Math.floor(plateCount/2));
-  if(totalCrossings<minCrossings) return generateV2Level(seed+104729, plateCount);
-  return built;
+  // ran out of attempts chasing the crossing quota - a guaranteed-solvable
+  // board beats crashing the level load, so fall back to it (or, in the
+  // extremely unlikely case none of the 60 attempts were even solvable, the
+  // last built board anyway - still better than an uncaught throw)
+  return solvableFallback || buildV2LevelFromSpecs('Board V2 #'+seed+'_last', []);
 }
 
 // ---- freeform procedural generation (no grid/lattice, not even internally) -------
 // Plates are placed at continuous world positions and arbitrary rotation angles.
 // A deliberate crossing is created by literally solving a new plate's body
 // position so that ONE of its own local holes lands exactly on an existing
-// plate's already-placed hole (the "anchor") — that's pure 2D geometry (rotate
+// plate's already-placed hole (the "anchor") - that's pure 2D geometry (rotate
 // the local hole offset, subtract from the target point), not a shared cell
 // index. Overlap rejection uses the same real SAT polygon-vs-polygon test the
-// physics layer already relies on (satPolygonPolygon) — a candidate is only
+// physics layer already relies on (satPolygonPolygon) - a candidate is only
 // allowed to overlap the ONE plate it deliberately anchored to, and only by a
 // bounded amount (a genuine crossing sliver, not two plates lying on top of
 // each other). Board holes are placed by random rejection-sampling (reject a
 // candidate point if it's too close to another board hole, too close to any
-// mount point, or currently sitting inside a plate) — spread out, not gridded.
+// mount point, or currently sitting inside a plate) - spread out, not gridded.
 const PLATE_HOLE_SPACING_V2=92, PLATE_THICKNESS_V2=40;
 function buildBarHolesV2(len){
   const holes=[];
@@ -3199,24 +3382,15 @@ function buildBarHolesV2(len){
   }
   return holes;
 }
-function buildTriHolesV2(){
-  const s=PLATE_HOLE_SPACING_V2;
-  return [{x:-s*0.55,y:-s*0.4},{x:s*0.55,y:-s*0.4},{x:0,y:s*0.65}].map((p,i)=>({id:'h'+i,x:p.x,y:p.y}));
-}
-// candidate world polygon for a not-yet-placed plate — same rotate+translate
+// candidate world polygon for a not-yet-placed plate - same rotate+translate
 // formula as plateWorldPolygon/getPlateLocalPolygon, duplicated in plain form
 // here since generation works with lightweight plans, not real plate objects
 // yet (those only get built once a placement is accepted)
 function candidatePolygonV2(shape,holesLocal,x,y,angle){
   const cos=Math.cos(angle), sin=Math.sin(angle);
-  let local;
-  if(shape==='tri'){
-    local=holesLocal.map(h=>({x:h.x,y:h.y}));
-  } else {
-    const xs=holesLocal.map(h=>h.x);
-    const hw=(Math.max(...xs)-Math.min(...xs))/2+20, hh=PLATE_THICKNESS_V2/2;
-    local=[{x:-hw,y:-hh},{x:hw,y:-hh},{x:hw,y:hh},{x:-hw,y:hh}];
-  }
+  const xs=holesLocal.map(h=>h.x);
+  const hw=(Math.max(...xs)-Math.min(...xs))/2+20, hh=PLATE_THICKNESS_V2/2;
+  const local=[{x:-hw,y:-hh},{x:hw,y:-hh},{x:hw,y:hh},{x:-hw,y:hh}];
   return local.map(pt=>({x:x+pt.x*cos-pt.y*sin, y:y+pt.x*sin+pt.y*cos}));
 }
 function generateV2LevelFreeform(seed,plateCount){
@@ -3227,10 +3401,9 @@ function generateV2LevelFreeform(seed,plateCount){
   let tries=0, totalCrossings=0;
   while(plans.length<plateCount && tries<plateCount*50){
     tries++;
-    const isTri = plans.length>0 && rng()<0.18;
-    const shape = isTri?'tri':'bar';
-    const len = isTri?0:(2+Math.floor(rng()*2));
-    const holesLocal = isTri?buildTriHolesV2():buildBarHolesV2(len);
+    const shape = 'bar';
+    const len = 2+Math.floor(rng()*2);
+    const holesLocal = buildBarHolesV2(len);
 
     let x,y,angle,anchorIdx=-1;
     if(plans.length>0 && rng()<0.72){
@@ -3256,7 +3429,7 @@ function generateV2LevelFreeform(seed,plateCount){
     const poly=candidatePolygonV2(shape,holesLocal,x,y,angle);
     if(poly.some(pt=>pt.x<margin||pt.x>WORLD.width-margin||pt.y<margin||pt.y>WORLD.height-margin)) continue;
 
-    // real SAT overlap test against every already-placed plate — allowed to
+    // real SAT overlap test against every already-placed plate - allowed to
     // meaningfully overlap ONLY the one plate it deliberately anchored to
     // (a real crossing), and only up to a bounded depth; any overlap with
     // any OTHER plate rejects this candidate outright
@@ -3289,14 +3462,14 @@ function generateV2LevelFreeform(seed,plateCount){
   if(totalCrossings<minCrossings) return generateV2LevelFreeform(seed+104729, plateCount);
   return built;
 }
-// turns accepted placement plans into real plates/screws — coincident holes
+// turns accepted placement plans into real plates/screws - coincident holes
 // (within a tiny epsilon, i.e. the deliberate anchor points) become ONE
 // shared screw with multiple holeRefs, exactly like a hand-authored level
 function buildV2LevelFromFreeformPlans(name,plans,holeWorldIndex,rng){
   const plates=plans.map((pl,i)=>createPlate('p'+i,{
     shape:pl.shape, color:pl.color, x:pl.x, y:pl.y, rotation:pl.angle, layer:i,
-    width: pl.shape==='bar' ? (Math.max(...pl.holesLocal.map(h=>h.x))-Math.min(...pl.holesLocal.map(h=>h.x)))+40 : undefined,
-    height: pl.shape==='bar' ? PLATE_THICKNESS_V2 : undefined,
+    width: (Math.max(...pl.holesLocal.map(h=>h.x))-Math.min(...pl.holesLocal.map(h=>h.x)))+40,
+    height: PLATE_THICKNESS_V2,
     holes: pl.holesLocal,
   }));
   // group hole-world-index entries that coincide within epsilon into shared screws
@@ -3311,7 +3484,7 @@ function buildV2LevelFromFreeformPlans(name,plans,holeWorldIndex,rng){
     groups.push(group);
   }
   const screws=groups.map((g,i)=>mkScrewV2('gf'+i, g.map(e=>({plateId:plates[e.planIdx].id, holeId:e.holeId})), (rng()-0.5)*0.5));
-  // board holes: random rejection-sampling — spread out, never overlapping a
+  // board holes: random rejection-sampling - spread out, never overlapping a
   // plate or another board hole, no grid involved. Keep the count deliberately
   // small so each hole is a resource, not board-wide filler.
   const boardHoles=[]; let bhTries=0, bhN=0;
@@ -3330,24 +3503,117 @@ function buildV2LevelFromFreeformPlans(name,plans,holeWorldIndex,rng){
 
 /* ------------------------------------------------------------ game state -------- */
 let level=null, planksById={}, screwsById={};
-let platesByIdV2={}, screwsByIdV2={}; // V2 plate/screw model id maps — populated in loadLevel when level.engine==='v2'
+let platesByIdV2={}, screwsByIdV2={}; // V2 plate/screw model id maps - populated in loadLevel when level.engine==='v2'
 let history=[], movesUsed=0, undosUsed=0;
 let gameState='menu'; // menu | playing | won
 let currentLevelIndex=0;
 let reduceMotion=false;
-let idleT=0; // seconds — drives the constant, very-subtle idle motion (item 4)
+let idleT=0; // seconds - drives the constant, very-subtle idle motion (item 4)
 let comboCount=0, lastRemovalAt=0; // escalating feedback for quick successive pulls
 let celebrationScale=1; // brief "pull back" zoom on win
 let charges={undo:5, screwdriver:3, quickclear:2}; // per-level tool charges, matches the HUD's badge counts
 let liftedScrew=null; // the bolt currently popped out and waiting for the player to tap an open hole
+let levelTimerStarted=false;
+let levelTimerExpired=false;
+let levelTimeLimit=0;
+let levelTimeRemaining=0;
+
+function getUndoChargesForLevel(idx){
+  return idx < 4 ? 2 : 1;
+}
+function getLevelTimeLimit(levelData, idx){
+  const screwCount = levelData && Array.isArray(levelData.screws) ? levelData.screws.length : 0;
+  return clamp(55 + screwCount * 4 + Math.min(20, Math.floor(idx / 12) * 2), 60, 120);
+}
+function formatClock(seconds){
+  const total=Math.max(0, Math.ceil(seconds));
+  const mins=Math.floor(total/60);
+  const secs=total%60;
+  return mins + ':' + String(secs).padStart(2,'0');
+}
+function refreshTimerHUD(){
+  const hudTimer=$('hud-timer');
+  const hudTimerText=$('hud-timer-text');
+  if(!hudTimer || !hudTimerText) return;
+  hudTimer.classList.remove('ready','running','expired');
+  if(levelTimerExpired){
+    hudTimer.classList.add('expired');
+    hudTimerText.textContent='0:00';
+    return;
+  }
+  if(!levelTimerStarted){
+    hudTimer.classList.add('ready');
+    hudTimerText.textContent='READY';
+    return;
+  }
+  hudTimer.classList.add('running');
+  hudTimerText.textContent=formatClock(levelTimeRemaining);
+}
+function startLevelTimer(){
+  if(levelTimerStarted || levelTimerExpired || gameState!=='playing') return;
+  levelTimerStarted=true;
+  refreshTimerHUD();
+}
+function showLoseModal(){
+  $('modal-lose').hidden=false;
+}
+function triggerTimeUp(){
+  if(gameState!=='playing' || levelTimerExpired) return;
+  levelTimerExpired=true;
+  levelTimerStarted=true;
+  levelTimeRemaining=0;
+  gameState='lost';
+  liftedScrew=null;
+  liftedScrewV2=null;
+  $('hud').hidden=true;
+  $('bottombar').hidden=true;
+  $('modal-win').hidden=true;
+  $('modal-confirm').hidden=true;
+  refreshTimerHUD();
+  showLoseModal();
+}
+function updateLevelTimer(dt){
+  if(!levelTimerStarted || levelTimerExpired || gameState!=='playing'){
+    refreshTimerHUD();
+    return;
+  }
+  levelTimeRemaining=Math.max(0, levelTimeRemaining-dt);
+  refreshTimerHUD();
+  if(levelTimeRemaining<=0){
+    triggerTimeUp();
+  }
+}
+function calculateWinStars(){
+  const timeRatio = levelTimeLimit > 0 ? clamp(levelTimeRemaining / levelTimeLimit, 0, 1) : 0;
+  const moveTarget = Math.max(4, Math.ceil((level && level.screws ? level.screws.length : 0) * 0.8));
+  if(timeRatio >= 0.65 && movesUsed <= moveTarget) return 3;
+  if(timeRatio >= 0.35 && movesUsed <= moveTarget + 2) return 2;
+  return 1;
+}
 
 function loadLevel(idx){
+  idx=clamp(idx,0,TOTAL_LEVELS-1);
   currentLevelIndex=idx;
-  level=getLevel(idx);
+  // second safety net alongside the generateV2Level fix: if level generation
+  // ever throws for any other reason, fall back to a small guaranteed board
+  // instead of leaving `level` pointing at the PREVIOUS level (which is what
+  // made "next level" look frozen on the old board) with no way to recover.
+  try{ level=getLevel(idx); }
+  catch(err){ console.error('getLevel failed for idx',idx,err); level=generateV2Level(9000+idx,4); }
   history=[]; movesUsed=0; undosUsed=0;
-  charges={undo:5, screwdriver:3, quickclear:2};
+  charges={undo:getUndoChargesForLevel(idx), screwdriver:3, quickclear:2};
+  levelTimeLimit=getLevelTimeLimit(level, idx);
+  levelTimeRemaining=levelTimeLimit;
+  levelTimerStarted=false;
+  levelTimerExpired=false;
   particles=[]; animators=[]; glints=[]; comboCount=0; lastRemovalAt=0; celebrationScale=1;
   gameState='playing';
+  pendingConfirmAction=null;
+  $('modal-win').hidden=true;
+  $('modal-lose').hidden=true;
+  $('modal-confirm').hidden=true;
+  liftedScrew=null;
+  liftedScrewV2=null;
   showScreen(null);
   document.getElementById('hud').hidden=false;
   document.getElementById('bottombar').hidden=false;
@@ -3355,35 +3621,26 @@ function loadLevel(idx){
   if(level.engine==='v2'){
     platesByIdV2={}; level.plates.forEach(p=>platesByIdV2[p.id]=p);
     screwsByIdV2={}; level.screws.forEach(s=>screwsByIdV2[s.id]=s);
-    planksById={}; screwsById={}; // the old grid model's maps stay empty — nothing V2 should ever read them
+    planksById={}; screwsById={}; // the old grid model's maps stay empty - nothing V2 should ever read them
     liftedScrew=null; liftedScrewV2=null;
-    level.plates.forEach((p,i)=>{
-      p.introScale=0;
-      setTimeout(()=>{
-        addAnimator(reduceMotion?1:420, Ease.outBack, t=>{ p.introScale=t; }, ()=>{ p.introScale=1; }, 'intro_'+p.id);
-      }, reduceMotion?0:i*65);
-    });
+    level.plates.forEach(p=>{ p.introScale=1; });
     return;
   }
   planksById={}; level.planks.forEach(p=>planksById[p.id]=p);
   screwsById={}; level.screws.forEach(s=>screwsById[s.id]=s);
   liftedScrew=null;
-  // a small intro "settling into place" beat instead of snapping straight
-  // into a playable board — planks pop in staggered by index
-  level.planks.forEach((p,i)=>{
-    p.introScale=0;
-    setTimeout(()=>{
-      addAnimator(reduceMotion?1:420, Ease.outBack, t=>{ p.introScale=t; }, ()=>{ p.introScale=1; }, 'intro_'+p.id);
-    }, reduceMotion?0:i*65);
-  });
+  // show the new board immediately so a level change never looks blank if an
+  // intro animation is delayed or interrupted.
+  level.planks.forEach(p=>{ p.introScale=1; });
+  toast('Level ' + (idx+1));
 }
 
 // picks the nearest tappable cell within range and resolves it straight to
-// getTopScrewAt — the single source of truth — so a stack of same-position
+// getTopScrewAt - the single source of truth - so a stack of same-position
 // screws can never resolve to a non-topmost one (the old tie-break-by-raw-
 // distance bug: co-located screws are literally 0px apart, so distance alone
 // couldn't tell them apart and could pick a covered one at random)
-// finds a screw's CURRENT hole — its own home while LOCKED, or wherever it's
+// finds a screw's CURRENT hole - its own home while LOCKED, or wherever it's
 // currently parked (a plank slot or deco slot) while REMOVED. Screws don't
 // track their own location; the hole that references their id is the source
 // of truth, so this just scans for it.
@@ -3396,13 +3653,13 @@ function locateScrew(s){
   for(let i=0;i<level.decoSlots.length;i++){
     if(level.decoSlots[i].occupant===s.id) return {type:'deco', index:i};
   }
-  return null; // mid-flight (LIFTING/WAITING/TRAVELING) — not sitting in a hole right now
+  return null; // mid-flight (LIFTING/WAITING/TRAVELING) - not sitting in a hole right now
 }
 function pickScrew(pt){
   if(!level) return null;
   let best=null,bestD=Infinity;
   const R=boardRect.cell*0.5*1.35;
-  // world-space hit test — a LOCKED screw's clickable position must always
+  // world-space hit test - a LOCKED screw's clickable position must always
   // come from getScrewWorldPosition(), the same authority the renderer and
   // every other system use, never a raw grid lookup (items 3/4/40)
   for(const s of level.screws){
@@ -3412,7 +3669,7 @@ function pickScrew(pt){
     if(d<R && d<bestD){ bestD=d; best=s; }
   }
   if(best) return getTopScrewAt(level,best.row,best.col);
-  // no pinning screw nearby — a parked bolt sitting in an open hole can also
+  // no pinning screw nearby - a parked bolt sitting in an open hole can also
   // be picked back up and relocated, as many times as the player wants
   let bestParked=null; bestD=Infinity;
   for(const p of level.planks){
@@ -3422,8 +3679,8 @@ function pickScrew(pt){
       if(!occId) continue;
       const s=screwsById[occId];
       if(!s || s.state!=='REMOVED') continue;
-      const {x,y}=getHoleWorldPosition(p,i); // a parked screw rides its host plank's live transform — tap-testing it must too
-      if(isHoleBlockedByPlank(x,y,p)) continue; // hidden underneath some other moving plank right now — can't be tapped through it
+      const {x,y}=getHoleWorldPosition(p,i); // a parked screw rides its host plank's live transform - tap-testing it must too
+      if(isHoleBlockedByPlank(x,y,p)) continue; // hidden underneath some other moving plank right now - can't be tapped through it
       const d=Math.hypot(pt.x-x,pt.y-y);
       if(d<R && d<bestD){ bestD=d; bestParked=s; }
     }
@@ -3441,7 +3698,7 @@ function pickScrew(pt){
   return bestParked;
 }
 // hit-tests a tap against each plank's actual drawn (possibly rotated) bar,
-// picking the highest-layer one under the point — used only for the "soft
+// picking the highest-layer one under the point - used only for the "soft
 // acknowledge" denied-tap feedback when there's no screw to act on nearby
 // standard convex point-in-polygon test via the cross-product/winding sign
 function pointInConvexPolygon(pt,poly){
@@ -3462,14 +3719,14 @@ function findPlankAtPoint(pt){
   for(const p of level.planks){
     if(p.state==='GONE') continue;
     // uses the exact same world polygon collision/rendering already agree
-    // on (plankWorldPolygon) — so a rotated/swinging plank's tap target
+    // on (plankWorldPolygon) - so a rotated/swinging plank's tap target
     // always matches what's actually drawn on screen, never a stale
     // unrotated rectangle
     if(pointInConvexPolygon(pt,plankWorldPolygon(p)) && p.layer>bestLayer){ bestLayer=p.layer; best=p; }
   }
   return best;
 }
-// tiny instant press pulse, fired the moment a tap lands — before the actual
+// tiny instant press pulse, fired the moment a tap lands - before the actual
 // unscrewing tween even starts, so the game reads as responding within a
 // single frame rather than ~400ms later when the twist finishes
 function pressPulse(s){
@@ -3477,27 +3734,28 @@ function pressPulse(s){
   addAnimator(110, Ease.outCubic, t=>{ s.pressScale=1-Math.sin(t*Math.PI)*0.24; }, ()=>{ s.pressScale=1; }, 'press_'+s.id);
 }
 // soft acknowledgment for a tap that landed on a plank but not on a
-// currently-actionable screw — a light sound + a tiny jiggle of the plank
+// currently-actionable screw - a light sound + a tiny jiggle of the plank
 // itself (not a screw shake, since the screw may not even be the real target)
 function deniedFeedbackPlank(plank){
   sndDenied();
 }
-// MANUAL flow (player taps a bolt): lift it off, then just wait — the
+// MANUAL flow (player taps a bolt): lift it off, then just wait - the
 // player has to tap an open hole themselves (see placeScrewInHole) to send
 // it there. Only one bolt can be waiting at a time (see hasRoomFor/tap gate).
 function beginLift(s){
-  // where it's coming FROM this time — its own home while LOCKED, or wherever
+  // where it's coming FROM this time - its own home while LOCKED, or wherever
   // it's currently parked if the player is picking a bolt back up to relocate
   // it again. Recorded on the screw itself so placeScrewInHole/undo know
   // which hole to clear and where an undo should restore it to.
   const loc=locateScrew(s);
   // a re-picked-up parked bolt could be sitting on ANY plank, including one
-  // that's currently swinging on its own last remaining screw — its lift-off
+  // that's currently swinging on its own last remaining screw - its lift-off
   // point must be that plank's live hole position, not its static grid cell
   const home = loc.type==='plank' ? getHoleWorldPosition(loc.plank, loc.index) : cellToXY(level.decoSlots[loc.index].row, level.decoSlots[loc.index].col);
   s._liftSrc=loc;
   history.push({screwId:s.id, srcType:loc.type, srcPlankId:loc.type==='plank'?loc.plank.id:null, srcIndex:loc.index});
   movesUsed++;
+  startLevelTimer();
   const now=performance.now();
   comboCount = (now-lastRemovalAt<900) ? Math.min(6,comboCount+1) : 0;
   lastRemovalAt=now;
@@ -3516,13 +3774,13 @@ function beginLift(s){
     spawnPopParticles(home.x,home.y,'#d8b262');
     if(loc.type==='plank') setOccupant(loc.plank, loc.index, null);
     else level.decoSlots[loc.index].occupant=null;
-    // NOT checking plank release here — the plank shouldn't visually let go
+    // NOT checking plank release here - the plank shouldn't visually let go
     // and slide away until this last bolt has actually been placed somewhere
     s.state='WAITING';
     liftedScrew=s;
     updateHUD();
     // ease down from the lift height into the resting hover height instead of
-    // snapping animY straight to 0 — the hard cut was what read as "pops up
+    // snapping animY straight to 0 - the hard cut was what read as "pops up
     // fast, then suddenly jumps/stands" right as the idle hover bob kicked in
     const fromY=s.animY, fromScale=s.animScale;
     s._waitStart=idleT; // sync hoverBob's phase so it starts at 0, not mid-wave
@@ -3532,7 +3790,7 @@ function beginLift(s){
     }, ()=>{ s.animY=0; s.animScale=1; }, 'settle_wait_'+s.id);
   }, 'remove_'+s.id);
 }
-// the player tapped an open hole while a bolt was waiting — send it there
+// the player tapped an open hole while a bolt was waiting - send it there
 function placeScrewInHole(hole){
   const s=liftedScrew;
   if(!s) return;
@@ -3543,13 +3801,17 @@ function placeScrewInHole(hole){
   const home = srcLoc.type==='plank' ? getHoleWorldPosition(srcLoc.plank, srcLoc.index) : cellToXY(level.decoSlots[srcLoc.index].row, level.decoSlots[srcLoc.index].col);
   const plankId=s.plankId;
   // placing it back into the EXACT hole it came from isn't "parking" it
-  // somewhere — it's screwing it back in. It should re-lock and become
+  // somewhere - it's screwing it back in. It should re-lock and become
   // clickable/pinning again, not sit there permanently inert. Compared by
   // actual (row,col) rather than plank+index identity, since a shared cell's
-  // hole can resolve through EITHER of its owning planks — both are equally
+  // hole can resolve through EITHER of its owning planks - both are equally
   // "its own home".
   const holeCell = hole.type==='plank' ? hole.plank.cells[hole.index] : level.decoSlots[hole.index];
   const isOwnHome = hole.type==='plank' && holeCell.row===s.row && holeCell.col===s.col;
+  const isExactReturn =
+    (srcLoc && srcLoc.type==='plank' && hole.type==='plank' && srcLoc.plank && hole.plank &&
+     srcLoc.plank.id===hole.plank.id && srcLoc.index===hole.index) ||
+    (srcLoc && srcLoc.type==='deco' && hole.type==='deco' && srcLoc.index===hole.index);
   if(hole.type==='plank') setOccupant(hole.plank, hole.index, s.id);
   else level.decoSlots[hole.index].occupant=s.id;
   const last=history[history.length-1];
@@ -3559,7 +3821,7 @@ function placeScrewInHole(hole){
     last.destIndex=hole.index;
   }
   liftedScrew=null;
-  // NOT clearing s._liftSrc yet — drawInFlightScrew still needs it as the
+  // NOT clearing s._liftSrc yet - drawInFlightScrew still needs it as the
   // travel animation's base position all the way through the TRAVELING leg;
   // it only gets cleared once the screw has actually settled below.
   s.state='TRAVELING';
@@ -3567,12 +3829,12 @@ function placeScrewInHole(hole){
   sndUi();
   addAnimator(reduceMotion?90:260, Ease.inOutQuad, t2=>{
     // the destination hole is re-queried live every frame, not captured
-    // once — the target plank could lose its own last support and start
+    // once - the target plank could lose its own last support and start
     // falling free during this ~320ms flight, and the screw must chase its
     // actual current position, not where it happened to be at tap time
     // (items 39/40/67)
     const liveHole = hole.type==='plank' ? getHoleWorldPosition(hole.plank, hole.index) : {x:hole.x,y:hole.y};
-    // a slide with an arc hop, not a fade — settles at full size/colour
+    // a slide with an arc hop, not a fade - settles at full size/colour
     s.travelX=lerp(0, liveHole.x-home.x, t2);
     s.travelY=lerp(0, liveHole.y-home.y, t2) - Math.sin(t2*Math.PI)*boardRect.cell*0.45;
     s.animRot=baseSpin+t2*Math.PI*2*1.4;
@@ -3580,41 +3842,46 @@ function placeScrewInHole(hole){
     s._liftSrc=null;
     s.state = isOwnHome ? 'LOCKED' : 'REMOVED';
     s.travelX=0; s.travelY=0; s.animRot=0;
+    if(isExactReturn){
+      history.pop();
+      movesUsed=Math.max(0,movesUsed-1);
+    }
     updateHUD();
-    // a clear "it landed" confirmation — sound + a tiny particle burst +
-    // a quick scale pop — so even placing it back in its own old hole (zero
+    // a clear "it landed" confirmation - sound + a tiny particle burst +
+    // a quick scale pop - so even placing it back in its own old hole (zero
     // travel distance) reads as a deliberate placement, not a disappearance
     sndSettle();
     const landedAt = hole.type==='plank' ? getHoleWorldPosition(hole.plank, hole.index) : {x:hole.x,y:hole.y};
     spawnPopParticles(landedAt.x,landedAt.y,'#f1e2b8');
     addAnimator(160, Ease.outBack, t=>{ s.pressScale=1+Math.sin(t*Math.PI)*0.3; }, ()=>{ s.pressScale=1; }, 'settle_'+s.id);
     if(!isOwnHome){
-      // only now — once it's actually settled somewhere else — does its old
+      // only now - once it's actually settled somewhere else - does its old
       // plank(s) get to release, if this was their last remaining pin. A
       // shared screw un-pins EVERY plank that owned it, not just one.
       const owningIds = s.owners ? s.owners.map(o=>o.plankId) : [plankId];
       owningIds.forEach(checkPlankRelease);
       // if this bolt was picked back up off ANOTHER plank it was parked/sealing,
-      // that plank just lost an occupant too — it may be fully bare now
+      // that plank just lost an occupant too - it may be fully bare now
       if(srcLoc.type==='plank' && !owningIds.includes(srcLoc.plank.id)) checkPlankRelease(srcLoc.plank.id);
       checkWin();
     }
   }, 'remove_'+s.id);
 }
 // AUTOMATIC flow (Screwdriver/Quick-Clear tools): does the whole job in one
-// go — lift AND travel to the nearest open hole — since a tool is supposed
+// go - lift AND travel to the nearest open hole - since a tool is supposed
 // to act for you, not make you pick the destination yourself.
 function autoRemoveScrew(s){
   const home=getScrewWorldPosition(s); // tools use the exact same authority as manual removal (item 10/40)
   const homePlank=planksById[s.plankId];
   const dest=findEmptySlotWorld(home.x,home.y,homePlank,s.homeIndex);
-  if(!dest) return; // defensive — callers must pre-check capacity before calling this
+  if(!dest) return; // defensive - callers must pre-check capacity before calling this
   setOccupant(homePlank, s.homeIndex, null);
   if(dest.type==='plank') setOccupant(dest.plank, dest.index, s.id);
   else level.decoSlots[dest.index].occupant=s.id;
 
   history.push({screwId:s.id, destType:dest.type, destPlankId:dest.type==='plank'?dest.plank.id:null, destIndex:dest.index});
   movesUsed++;
+  startLevelTimer();
   const now=performance.now();
   comboCount = (now-lastRemovalAt<900) ? Math.min(6,comboCount+1) : 0;
   lastRemovalAt=now;
@@ -3634,7 +3901,7 @@ function autoRemoveScrew(s){
     s.state='TRAVELING';
     s.animY=0; s.animScale=1;
     addAnimator(reduceMotion?90:260, Ease.inOutQuad, t2=>{
-      // re-queried live every frame — the tool's chosen destination plank
+      // re-queried live every frame - the tool's chosen destination plank
       // could lose its own last support and start falling mid-flight (items 39/40/69)
       const liveDest = dest.type==='plank' ? getHoleWorldPosition(dest.plank, dest.index) : {x:dest.x,y:dest.y};
       s.travelX=lerp(0, liveDest.x-home.x, t2);
@@ -3645,7 +3912,7 @@ function autoRemoveScrew(s){
       s.travelX=0; s.travelY=0; s.animRot=0; s.pressScale=1;
       updateHUD();
       // only once it's actually settled somewhere does its old plank(s) get to
-      // release, if this was their last remaining pin — a shared screw
+      // release, if this was their last remaining pin - a shared screw
       // un-pins every plank that owned it, not just one
       (s.owners ? s.owners.map(o=>o.plankId) : [s.plankId]).forEach(checkPlankRelease);
       checkWin();
@@ -3658,20 +3925,20 @@ function checkPlankRelease(plankId){
   const stillPinning=p.screwIds.some(id=>screwsById[id].state==='LOCKED');
   if(stillPinning) return;
   // even once none of its OWN bolts are still pinning it, a plank stays put
-  // as long as ANY of its holes still has a bolt sitting in it — its own
+  // as long as ANY of its holes still has a bolt sitting in it - its own
   // returned bolt or a foreign one parked there. It only lets go once it is
   // completely bare (every hole empty).
   const anyOccupied=p.slotOccupant.some(occ=>occ!==null);
   if(!anyOccupied) releasePlank(p);
 }
 // ===================================================================
-// PHYSICS — a small custom rigid-body system. Nothing here is a scripted
+// PHYSICS - a small custom rigid-body system. Nothing here is a scripted
 // animation standing in for physics: every frame just integrates a real
 // angle/angularVelocity (and x/y/vx/vy once free) from an actual torque or
 // force, then resolves real collisions. There is no "play the droop
 // animation" step anywhere.
 //
-//   PINNED, ANY own screw still LOCKED    -> STATIC   (fully rigid — a real
+//   PINNED, ANY own screw still LOCKED    -> STATIC   (fully rigid - a real
 //                                                        screw through both
 //                                                        plate and board is
 //                                                        a genuine mechanical
@@ -3691,49 +3958,49 @@ function checkPlankRelease(plankId){
 //                                                        remaining screw is
 //                                                        purely a physical
 //                                                        obstacle it may or
-//                                                        may not hit — never
+//                                                        may not hit - never
 //                                                        a pivot again, even
 //                                                        if it happens to be
 //                                                        this same plank's
 //                                                        own last screw.)
 //
-// Support = one of THIS plank's own screws still LOCKED — a foreign screw
+// Support = one of THIS plank's own screws still LOCKED - a foreign screw
 // merely parked in one of its holes is NOT a structural support (it's just
 // sitting there): getActiveSupports below only ever looks at p.screwIds
 // (this plank's OWN pins), never at slotOccupant (which also reflects
 // parked passengers). A plank with zero locked screws of its own always has
 // zero physics supports, full stop, regardless of what's currently parked in
-// its holes — that inert-parked-screw distinction is what item 6 asks for,
+// its holes - that inert-parked-screw distinction is what item 6 asks for,
 // and it already falls straight out of using screwIds/state here instead of
 // "is any hole occupied".
 //
-// Obstacles: findObstacleHits() below merges two independent sources —
+// Obstacles: findObstacleHits() below merges two independent sources -
 // findScrewHits (a small circle at any other still-LOCKED screw belonging to
 // some other still-PINNED plank) and findPlankHits (full convex-polygon SAT
 // against every OTHER plank's actual body, skipping only planks that share a
 // lattice cell with this one, since those are a deliberate stacked crossing,
 // not a collision). A falling (FREE) plank stops against whichever obstacle
-// it actually meets first — collision is impulse-based (see stepFreeBody),
+// it actually meets first - collision is impulse-based (see stepFreeBody),
 // so an off-center hit deflects/spins it rather than just halting it dead.
 //
 // Note: the separate PUZZLE rule for *when* a plank is allowed to actually
 // leave the board (checkPlankRelease, below) intentionally still requires
-// every hole — including foreign-parked ones — to be empty first; that's
+// every hole - including foreign-parked ones - to be empty first; that's
 // load-bearing for the level generator's solvability guarantee (a puzzle
 // capacity rule), so it stays as-is. It only gates the RELEASING/FREE
 // transition, never the physical support calculation above.
 // ===================================================================
 const GRAVITY=1500;           // px/s^2
 const HINGE_DAMPING=3.2;      // angular damping for a rigidly-supported plank relaxing residual lean back flat
-const STATIC_RELAX_SPRING=260; // a rigid (any own screw still LOCKED) plank has no rotational freedom at all — this just snaps a residual lean (e.g. right after Undo restores a screw) back flat
-const FREE_ANGULAR_DAMPING=1.4; // strong (item 24) — a released plate should not tumble like a coin; residual spin dies out quickly
+const STATIC_RELAX_SPRING=260; // a rigid (any own screw still LOCKED) plank has no rotational freedom at all - this just snaps a residual lean (e.g. right after Undo restores a screw) back flat
+const FREE_ANGULAR_DAMPING=1.4; // strong (item 24) - a released plate should not tumble like a coin; residual spin dies out quickly
 const FREE_LINEAR_DAMPING_X=1.1;
-let DEBUG_PHYSICS=false; // toggled with the 'D' key — draws collision polygons, COM, pivots, supports
+let DEBUG_PHYSICS=false; // toggled with the 'D' key - draws collision polygons, COM, pivots, supports
 
 // a `_physFree` plank that has actually come to a stop (resting against an
 // obstacle, its velocity already zeroed by stepFreeBody's own contact
-// resolution — see the vAlongNormal/tangential/angular damping there) is a
-// stable, valid placement target, same as any PINNED plank's hole — it just
+// resolution - see the vAlongNormal/tangential/angular damping there) is a
+// stable, valid placement target, same as any PINNED plank's hole - it just
 // hasn't been puzzle-released yet. Only a plank genuinely still in motion
 // should be excluded (see findEmptySlotWorld/pickEmptyHole). The epsilon is
 // comfortably below stepFreeBody's own <8 px/s hard-zero snap threshold, so
@@ -3757,7 +4024,7 @@ function plankCenterOfMass(p){
 }
 // crude, shape-agnostic moment-of-inertia estimate (mass implicitly 1,
 // matching how GRAVITY is added straight to vy everywhere else with no mass
-// division) — average squared distance from COM to each corner of the
+// division) - average squared distance from COM to each corner of the
 // plate's actual collision polygon. Not an exact rigid-body formula, but it
 // gives the right qualitative behavior for both bar and triangle planks: a
 // long plate resists spinning up from an off-center hit more than a compact
@@ -3774,7 +4041,7 @@ function plankMomentOfInertiaFactor(p){
 // puzzle-capacity rule (checkPlankRelease) agrees every hole is clear. By
 // this point the plank has almost always ALREADY been a real falling/
 // swinging free body for a while (see beginPhysicalFreedom, fired the
-// instant its own screws hit zero) — this just flips the puzzle-facing
+// instant its own screws hit zero) - this just flips the puzzle-facing
 // state and reclaims its cells, continuing the exact same physics with no
 // position/velocity reset (no teleport, item 52). The full cosmetic+physics
 // setup only runs here as a fallback for the (normally unreachable) case
@@ -3786,13 +4053,13 @@ function releasePlank(p){
   if(reduceMotion){ p.state='GONE'; checkWin(); }
 }
 // ===================================================================
-// SCREW OBSTACLES — a still-LOCKED screw belonging to some OTHER
+// SCREW OBSTACLES - a still-LOCKED screw belonging to some OTHER
 // still-PINNED plank is a small solid "rock" a plank can physically rest
 // or land against. Plank BODIES never collide with each other, only their
-// exposed bolts act as obstacles — checked only for a FREE (fully released,
+// exposed bolts act as obstacles - checked only for a FREE (fully released,
 // falling) plank, since a rigid STATIC one (any own screw still locked)
 // never moves in the first place and has nothing to collide with. A
-// foreign LOCKED screw is purely an obstacle here, never a pivot — even
+// foreign LOCKED screw is purely an obstacle here, never a pivot - even
 // this same plank's own last screw stops being anything special the moment
 // it's gone; it just becomes one more foreign obstacle for every OTHER
 // still-falling plank, same as any other bolt.
@@ -3803,11 +4070,11 @@ function rotateAroundPoint(pt,cx,cy,ang){
   const lx=pt.x-cx, ly=pt.y-cy;
   return { x:cx+lx*cos-ly*sin, y:cy+lx*sin+ly*cos };
 }
-// AUTHORITATIVE plank geometry — the ONLY two places that compute a bar/tri
+// AUTHORITATIVE plank geometry - the ONLY two places that compute a bar/tri
 // plank's actual current physical frame (after sag-pivot rotation, before
 // the purely-cosmetic release-wobble/jiggle spin). plankWorldPolygon,
 // getHoleWorldPosition, and the debug overlay all build on these, so there
-// is exactly one place that could ever disagree with the renderer, not N —
+// is exactly one place that could ever disagree with the renderer, not N -
 // this is what makes "the player sees one position, physics uses another"
 // (the single most important bug class in this whole system) structurally
 // impossible instead of merely avoided by convention.
@@ -3829,12 +4096,12 @@ function plankTriFrame(p){
   const cx=(world[0].x+world[1].x+world[2].x)/3, cy=(world[0].y+world[1].y+world[2].y)/3;
   return {world,cx,cy};
 }
-// jiggle is intentionally excluded from every authoritative position below —
+// jiggle is intentionally excluded from every authoritative position below -
 // it is a purely cosmetic micro-shake and must never move a hole, a screw, a
 // collision shape, or a support (item 38). Only the renderer's own draw call
 // adds it on top, for looks only.
 function plankLocalRot(p){ return (p.state==='RELEASING'||p._physFree) ? p.releaseWobble : 0; }
-// the single source of truth for a plank's actual current world footprint —
+// the single source of truth for a plank's actual current world footprint -
 // used for collision (findScrewHits/findPlankHits) and tap hit-testing
 // (findPlankAtPoint). Must reproduce the exact transform the renderer uses.
 function plankWorldPolygon(p){
@@ -3852,7 +4119,7 @@ function plankWorldPolygon(p){
   return [{x:-hl,y:-ht},{x:hl,y:-ht},{x:hl,y:ht},{x:-hl,y:ht}].map(pt=>
     ({ x:midx+pt.x*cos-pt.y*sin, y:midy+pt.x*sin+pt.y*cos }));
 }
-// isHoleBlockedByPlank's dedicated shape — deliberately narrower than
+// isHoleBlockedByPlank's dedicated shape - deliberately narrower than
 // plankWorldPolygon for bar planks. plankWorldPolygon includes a purely
 // cosmetic rounded-end overshoot (+boardRect.cell*0.9, ~half a cell past the
 // outermost real hole on EACH end) so the drawn cap looks smoothly rounded
@@ -3862,14 +4129,14 @@ function plankWorldPolygon(p){
 // placement" is a different question: a hole one cell past a plank's last
 // screw can fall inside that decorative overshoot while having zero actual
 // wood over it, silently rejecting a placement tap that looks (and is)
-// completely legal — confirmed by automated testing: ~17% of blocked-hole
+// completely legal - confirmed by automated testing: ~17% of blocked-hole
 // checks across a full autoplay sweep were exactly this false positive.
 // This uses the exact same core span the holes themselves sit on
 // (getHoleWorldPosition's coreLen), just widened to the actual bar
 // thickness, so a hole is only ever "blocked" by wood a screw could really
 // be sitting under.
 function plankCorePolygon(p){
-  if(p.orientation==='tri') return plankWorldPolygon(p); // no such overshoot for triangles — see item 44 note above plankWorldPolygon
+  if(p.orientation==='tri') return plankWorldPolygon(p); // no such overshoot for triangles - see item 44 note above plankWorldPolygon
   const localRot=plankLocalRot(p);
   const {midx,midy,coreLen,baseAngle}=plankBarFrame(p);
   const thick=boardRect.cell*0.48;
@@ -3880,7 +4147,7 @@ function plankCorePolygon(p){
     ({ x:midx+pt.x*cos-pt.y*sin, y:midy+pt.x*sin+pt.y*cos }));
 }
 // the single source of truth for where a specific hole on a plank ACTUALLY
-// is right now, in world space — every system that cares where a hole (or
+// is right now, in world space - every system that cares where a hole (or
 // the screw sitting in it) is must call this instead of cellToXY() on the
 // plank's static level-data cell. Bar planks lay their holes evenly along
 // the core axis exactly as drawBarPlank does; triangle planks use their
@@ -3899,7 +4166,7 @@ function getHoleWorldPosition(p,index){
   return { x: midx+lx*Math.cos(angle), y: midy+lx*Math.sin(angle) };
 }
 // the single source of truth for where a screw ACTUALLY is right now,
-// whatever state it's in — never a stale remembered coordinate (item 48).
+// whatever state it's in - never a stale remembered coordinate (item 48).
 function getScrewWorldPosition(screw){
   if(screw.state==='LOCKED' || screw.state==='REMOVED'){
     const loc=locateScrew(screw);
@@ -3908,7 +4175,7 @@ function getScrewWorldPosition(screw){
     const ds=level.decoSlots[loc.index];
     return cellToXY(ds.row,ds.col); // deco slots are fixed board geometry, never move
   }
-  // LIFTING / WAITING / TRAVELING — mid-flight, driven by the same in-flight
+  // LIFTING / WAITING / TRAVELING - mid-flight, driven by the same in-flight
   // animation fields drawInFlightScrew renders from, so the collision/debug
   // view of a mid-flight screw always matches what's drawn
   const loc=screw._liftSrc;
@@ -3959,7 +4226,7 @@ function satCirclePolygon(cx,cy,radius,poly){
   if(dx*normal.x+dy*normal.y<0) normal={x:-normal.x,y:-normal.y};
   return {normal, depth:minOverlap};
 }
-// full convex-polygon-vs-convex-polygon SAT — used for real plank-vs-plank
+// full convex-polygon-vs-convex-polygon SAT - used for real plank-vs-plank
 // body collision (item 9). Returns null if clear, or {normal (B->A), depth}.
 function satPolygonPolygon(polyA,polyB){
   const axes=polygonAxes(polyA).concat(polygonAxes(polyB));
@@ -3976,7 +4243,7 @@ function satPolygonPolygon(polyA,polyB){
   const dx=ca.x-cb.x, dy=ca.y-cb.y;
   if(dx*normal.x+dy*normal.y<0) normal={x:-normal.x,y:-normal.y};
   // contact point: the vertex of EACH polygon that pokes deepest into the
-  // other along the collision normal, averaged — a real approximation of
+  // other along the collision normal, averaged - a real approximation of
   // where the two bodies are actually touching, not just a centroid-to-
   // centroid midpoint. This is what gives collision torque (item 14) an
   // honest lever arm instead of a generic one.
@@ -3986,7 +4253,7 @@ function satPolygonPolygon(polyA,polyB){
   return {normal, depth:minOverlap, cx:contact.x, cy:contact.y};
 }
 // true when two planks are still structurally joined at a shared lattice
-// cell RIGHT NOW — i.e. a real fastener is still LOCKED there. Two planks
+// cell RIGHT NOW - i.e. a real fastener is still LOCKED there. Two planks
 // that merely used to cross at a cell (their shared screw already pulled and
 // both bodies now free/independent) are NOT exempt: once actually separated
 // they must be able to collide like any other two bodies (item 19/58). Only
@@ -3999,7 +4266,7 @@ function structurallyLinked(a,b){
   return false;
 }
 // every OTHER plank (not still fastened to this one, not GONE) whose body
-// currently overlaps this polygon — real rigid-body-to-rigid-body contact,
+// currently overlaps this polygon - real rigid-body-to-rigid-body contact,
 // independent of the screw-obstacle system above.
 function findPlankHits(selfPlank, poly){
   const hits=[];
@@ -4011,12 +4278,12 @@ function findPlankHits(selfPlank, poly){
   }
   return hits;
 }
-// combined obstacle set — screws still pinning some other plank, AND other
+// combined obstacle set - screws still pinning some other plank, AND other
 // plank bodies themselves (item 8/9): whichever a moving plank actually
 // meets first is what stops it, not one hard-coded kind of obstacle.
 // this genre's actual obstacle model is "screws/bolts constrain and block
 // plates", not "wood pieces are solid billiard balls that collide with each
-// other" — generic plank-vs-plank polygon collision is deliberately OFF by
+// other" - generic plank-vs-plank polygon collision is deliberately OFF by
 // default, since a layered lattice board has plates visually overlapping
 // far more often than the reference games treat as a real physical impact,
 // and the intended stopping mechanism in every reference game is a bolt, not
@@ -4035,7 +4302,7 @@ function findScrewHits(selfPlank, poly){
   const screwR=boardRect.cell*SCREW_R_FACTOR;
   const hits=[];
   // a screw SHARED with selfPlank (a crossing point) is one of ITS OWN pins
-  // too, not a foreign obstacle — without this, a plank could detect its own
+  // too, not a foreign obstacle - without this, a plank could detect its own
   // supporting screw as something blocking it, locking it rigid forever
   const ownScrewIds=new Set(selfPlank.screwIds);
   for(const other of level.planks){
@@ -4047,15 +4314,15 @@ function findScrewHits(selfPlank, poly){
       // DELIBERATE RULE (item 13): only a screw still structurally seated in
       // its OWN home hole (state LOCKED) is a physical obstacle. A screw
       // that's REMOVED and merely parked in a foreign/deco hole is visually
-      // drawn flush/recessed — same drawSocketHole+drawScrewVisual call as
-      // any other settled screw, never proud of the plank surface — so it is
+      // drawn flush/recessed - same drawSocketHole+drawScrewVisual call as
+      // any other settled screw, never proud of the plank surface - so it is
       // intentionally never solid, permanently, not just "not yet handled".
       // slotOccupant (which also reflects parked passengers) is never
       // consulted here on purpose; only screwIds (this other plank's OWN
       // structural pins) is.
       if(!scr || scr.state!=='LOCKED') continue;
       // CRITICAL: a LOCKED screw's obstacle position must come from its
-      // host plank's CURRENT transform, never a static grid coordinate — a
+      // host plank's CURRENT transform, never a static grid coordinate - a
       // screw belonging to a rotating/rigidly-shifted host plank moves with
       // it, and anything checking for a collision against it must chase the
       // same moving point the player actually sees on screen.
@@ -4066,11 +4333,11 @@ function findScrewHits(selfPlank, poly){
   }
   return hits;
 }
-// per-frame physics for every plank that isn't fully-locked-static — called
+// per-frame physics for every plank that isn't fully-locked-static - called
 // once a frame from the main loop with real dt, not the fixed-duration tween
 // engine, since this needs continuous velocity/acceleration integration.
 // the cosmetic + velocity-continuity moment a plank's last OWN structural
-// screw disappears — fires the instant supports hit zero, regardless of
+// screw disappears - fires the instant supports hit zero, regardless of
 // whether the separate puzzle-capacity gate (checkPlankRelease) has agreed
 // to let it actually leave the board yet. This is what makes the board react
 // immediately (items 6/34/57) instead of sitting frozen because of an
@@ -4081,11 +4348,11 @@ function beginPhysicalFreedom(p){
   // fold whatever hinge rotation it had (sagAngle, applied around the old
   // fixed sagPivot) into phys.angle/releaseWobble, the ONE rotation
   // representation a free body uses (applied around its own current
-  // center, not a pivot it no longer has) — and zero sagAngle out. Leaving
+  // center, not a pivot it no longer has) - and zero sagAngle out. Leaving
   // the stale sagAngle set would make plankWorldPolygon apply BOTH
   // rotations at once (old frozen hinge pivot-rotation, stacked with the
   // new free-body spin), silently displacing the collision polygon from
-  // where the body actually is — with the strict predict/test/clamp solver
+  // where the body actually is - with the strict predict/test/clamp solver
   // below, that reads as "colliding at literally every attempted position",
   // permanently freezing the plank at zero movement while gravity keeps
   // accelerating it underneath (found by testing, not by inspection).
@@ -4095,17 +4362,17 @@ function beginPhysicalFreedom(p){
   // numerically equal to sagAngle every frame (see updatePlankPhysics), so
   // the ROTATION handoff below is already continuous. But the plank's world
   // MIDPOINT (bar) / CENTROID (tri) can come from rotating the unrotated
-  // grid endpoints around (sagPivotX,sagPivotY) — an external pivot,
-  // generally nowhere near the plank's own center — by sagAngle.
+  // grid endpoints around (sagPivotX,sagPivotY) - an external pivot,
+  // generally nowhere near the plank's own center - by sagAngle.
   // phys.x/phys.y (releaseOffsetPx) are never written while STATIC, so the
   // instant sagAngle/sagPivot are zeroed out, plankBarFrame/plankTriFrame
   // silently start returning the plank's UNROTATED grid position instead of
-  // the pivot-rotated one it was actually sitting at — a real position jump
+  // the pivot-rotated one it was actually sitting at - a real position jump
   // (zero only in the special case the pivot happens to equal the plank's
   // own center), worse the further it had already leaned. Capture the exact
   // current world frame (still mid-rotation) before zeroing, and the same
   // frame recomputed unrotated, then fold their difference into phys.x/y so
-  // plankWorldPolygon draws from the identical spot this same frame — this
+  // plankWorldPolygon draws from the identical spot this same frame - this
   // is the fix for the "tiny position jump on last-screw release" bug.
   const isTri=p.orientation==='tri';
   const beforeFrame = isTri ? plankTriFrame(p) : plankBarFrame(p);
@@ -4117,7 +4384,7 @@ function beginPhysicalFreedom(p){
   p.releaseOffsetPx.x = p.phys.x; p.releaseOffsetPx.y = p.phys.y;
   if(typeof console!=='undefined'){
     // dev-only continuity tripwire (item 6): re-derive the frame WITH the
-    // correction applied and confirm it lands back on beforeFrame — this is
+    // correction applied and confirm it lands back on beforeFrame - this is
     // what should never fire post-fix, unlike checking dMidX/Y directly
     // (which is nonzero for any real swing and proves nothing on its own)
     const verifyFrame = isTri ? plankTriFrame(p) : plankBarFrame(p);
@@ -4129,24 +4396,27 @@ function beginPhysicalFreedom(p){
   }
   sndRelease();
   // deliberately no squash/scale animation and no chip-particle burst on
-  // release — the piece should just start falling under real gravity the
+  // release - the piece should just start falling under real gravity the
   // instant it's free, not play any kind of effect first; the physics
   // transform (phys.x/y/angle) IS the whole visual, no cosmetic layer on
   // top of it, and no one-shot decoration marking the moment either
   if(reduceMotion) return;
-  // a plank is fully RIGID (STATIC) right up until this exact instant — no
-  // more partial-support hinge/sag state to inherit motion from — so it
+  // a plank is fully RIGID (STATIC) right up until this exact instant - no
+  // more partial-support hinge/sag state to inherit motion from - so it
   // genuinely starts falling from rest. The only thing carried over is
   // whatever tiny residual spin the STATIC relax-spring hadn't finished
   // settling yet (already bounded by that spring's own math, never large);
   // translational velocity starts at zero and gravity takes it from there.
   p.phys.vx=0; p.phys.vy=0;
   p.phys.angularVelocity=clamp(p.phys.angularVelocity,-4,4);
+  if (Math.abs(p.phys.angularVelocity) < 0.5) {
+    p.phys.angularVelocity += (p.wobbleSeed > 5 ? 0.2 : -0.2);
+  }
 }
 // real gravity fall + tumble + collision, shared verbatim by BOTH a plank
 // that's already fully released (state RELEASING) and one that has zero
 // structural screws of its own but is still waiting on the puzzle-capacity
-// gate (state still PINNED, p._physFree true) — there is exactly one "free
+// gate (state still PINNED, p._physFree true) - there is exactly one "free
 // body" simulation, not two, so there's never a seam between them.
 function stepFreeBody(p, dt){
   const margin=boardRect.cell*2;
@@ -4170,7 +4440,7 @@ function stepFreeBody(p, dt){
     if(findObstacleHits(p,plankWorldPolygon(p)).length){
       // PREDICT -> TEST -> CLAMP (item 14/15): binary-search the maximum
       // safe fraction of this substep's proposed motion, and place the body
-      // exactly there. Penetration is never actually committed — this
+      // exactly there. Penetration is never actually committed - this
       // replaces "integrate, then push back out by the overlap depth"
       // (which briefly allows real penetration every single impact frame)
       // with a solve that finds the true first-contact point.
@@ -4188,16 +4458,16 @@ function stepFreeBody(p, dt){
       if(DEBUG_PHYSICS) p._debugContact=contactHits.length?{x:contactHits[0].sx,y:contactHits[0].sy}:null;
       // real 2D impulse response against an immovable point obstacle (the
       // screw), computed from the ACTUAL velocity of the contact point
-      // itself (translation + rotation about COM) — not just the COM's
-      // velocity — so an off-center hit produces genuine angular impulse
+      // itself (translation + rotation about COM) - not just the COM's
+      // velocity - so an off-center hit produces genuine angular impulse
       // (deflect/rotate) instead of only ever killing linear speed and
       // damping spin. Restitution is 0 (thud, not bounce) but the angular
-      // term is a real r×J torque, not a blanket damping multiplier.
+      // term is a real rÃ—J torque, not a blanket damping multiplier.
       const comWorldX=plankCenterOfMass(p).x+p.phys.x, comWorldY=plankCenterOfMass(p).y+p.phys.y;
       const invI=1/plankMomentOfInertiaFactor(p);
       for(const hit of contactHits){
         // SAT's returned normal sign is whichever side happens to have the
-        // minimum-overlap axis at THIS exact penetration depth/geometry —
+        // minimum-overlap axis at THIS exact penetration depth/geometry -
         // it is NOT reliably "always points away from the obstacle" (it can
         // and does flip between shallow and deep overlap, or between edge
         // axes, for the same pair of shapes). Trusting a fixed sign
@@ -4217,11 +4487,11 @@ function stepFreeBody(p, dt){
         if(vAlongNormal>0){
           const rCrossN=rx*normal.y-ry*normal.x;
           const denom=1+rCrossN*rCrossN*invI; // invMass=1
-          const j=-vAlongNormal/denom; // restitution 0 — wood meeting a screw: THUD, not BOUNCE
+          const j=-vAlongNormal/denom; // restitution 0 - wood meeting a screw: THUD, not BOUNCE
           p.phys.vx+=j*normal.x; p.phys.vy+=j*normal.y;
           p.phys.angularVelocity+=rCrossN*j*invI;
           // tangential friction on the contact point, capped by the normal
-          // impulse (Coulomb-ish) — a heavy plate meeting a solid post
+          // impulse (Coulomb-ish) - a heavy plate meeting a solid post
           // slides and sheds sideways speed, it doesn't just vanish it
           const tx=-normal.y, ty=normal.x;
           const vt=pointVx*tx+pointVy*ty;
@@ -4234,7 +4504,7 @@ function stepFreeBody(p, dt){
           if(!p._touchingScrew){
             p._touchingScrew=true;
             sndSettle();
-            // no cosmetic jiggle/squash on impact — the predict/test/clamp
+            // no cosmetic jiggle/squash on impact - the predict/test/clamp
             // solver already places the plank exactly at the true contact
             // boundary; sound is the only feedback layered on top, the
             // plank shape itself never deforms
@@ -4247,12 +4517,12 @@ function stepFreeBody(p, dt){
     }
   }
   // the plate's actual center of mass, not an arbitrary middle cell (items
-  // 57/58) — this is what "where is the body, for wall/exit purposes" means
+  // 57/58) - this is what "where is the body, for wall/exit purposes" means
   const com=plankCenterOfMass(p);
   const wx=com.x+p.phys.x, wy=com.y+p.phys.y;
   // board-edge handling is a soft clamp, not a bounce (item 50): zero the
   // outward velocity component instead of reflecting it, so a piece
-  // drifting toward the side just stops there rather than ricocheting —
+  // drifting toward the side just stops there rather than ricocheting -
   // the board is only a visual play area vertically, so a piece is always
   // allowed to keep falling straight through the bottom and leave
   const leftWall=boardRect.x-boardRect.cell*0.5, rightWall=boardRect.x+boardRect.w+boardRect.cell*0.5;
@@ -4275,26 +4545,26 @@ function updatePlankPhysics(dt){
   for(const p of level.planks){
     if(p.state==='GONE') continue;
     if(p.state==='PINNED'){
-      // hold the plank exactly where it is — no reaction at all — ONLY
+      // hold the plank exactly where it is - no reaction at all - ONLY
       // while one of its OWN screws is still visually mid-unscrew (LIFTING):
       // the screw hasn't cleared its hole yet, so the plank reacting to a
       // support that's still visibly there would read as wrong. The instant
-      // that screw fully clears (transitions to WAITING, hovering — its
+      // that screw fully clears (transitions to WAITING, hovering - its
       // slot is already nulled out at that point, see beginLift), the
       // support really is gone and the plank must start reacting
-      // immediately, exactly like items 9/127 of the design spec describe —
+      // immediately, exactly like items 9/127 of the design spec describe -
       // it must NOT keep waiting for the player to also decide where the
       // lifted screw goes next. An earlier version held the plank frozen
       // through WAITING and TRAVELING too, which could leave a plank that
       // was visibly clear to fall sitting motionless for however long the
       // player took to choose the screw's destination, with no visible
-      // cause — exactly the "why is this just sitting there" bug this fixes.
+      // cause - exactly the "why is this just sitting there" bug this fixes.
       const ownScrewSettling = p.screwIds.some(id=>screwsById[id].state==='LIFTING');
       if(ownScrewSettling) continue;
       const supports=getActiveSupports(p);
       if(supports.length>0 && p._physFree){
         // regained a structural screw (e.g. via Undo) while it had already
-        // begun falling free — snap the free-body offset back to zero. This
+        // begun falling free - snap the free-body offset back to zero. This
         // is the explicit "undo/reset" exception to "no teleporting" (item
         // 52), the same as any other undo-restores-a-screw case.
         p._physFree=false;
@@ -4302,29 +4572,29 @@ function updatePlankPhysics(dt){
         p.phys.x=0; p.phys.y=0; p.phys.vx=0; p.phys.vy=0;
       }
       if(supports.length>=1){
-        // RIGID — as long as ANY of this plank's own screws is still
+        // RIGID - as long as ANY of this plank's own screws is still
         // literally driven through its hole and into the board, that point
         // is a genuine mechanical constraint, not a mere obstacle: a real
         // screw through both plate and board does not let the plate drift
         // or swing away from it. There is no partial "hinge/sag around the
-        // last remaining screw" state anymore — a screw is either fully
+        // last remaining screw" state anymore - a screw is either fully
         // constraining (still LOCKED, however many of them there are) or
         // it's gone. This is deliberate: the plate should never move at all
         // while it still owns a real support, and should ONLY start moving
-        // — as a true free body — the instant its OWN screw count hits
+        // - as a true free body - the instant its OWN screw count hits
         // zero. (See the `else` branch below and stepFreeBody for what
         // happens then; other planks' still-locked screws remain real
         // collision obstacles for a plank that HAS gone free, same as
-        // always — only this plank's OWN remaining screw stops being a
+        // always - only this plank's OWN remaining screw stops being a
         // pivot candidate.)
         p.phys.mode='STATIC';
-        p._debugPredicted=null; p._debugContact=null; // rigid — nothing predicted/contacted to show
+        p._debugPredicted=null; p._debugContact=null; // rigid - nothing predicted/contacted to show
         p.phys.angularVelocity += -p.phys.angle*STATIC_RELAX_SPRING*dt;
         p.phys.angularVelocity *= Math.exp(-HINGE_DAMPING*dt);
         p.phys.angle += p.phys.angularVelocity*dt;
         p.sagAngle=p.phys.angle; p.sagPivotX=p.phys.pivotX; p.sagPivotY=p.phys.pivotY;
       } else {
-        // zero of its OWN screws are LOCKED — a real free body right now
+        // zero of its OWN screws are LOCKED - a real free body right now
         // (item 6), independent of whether the separate puzzle-capacity
         // gate (checkPlankRelease) has agreed to let it actually leave the
         // board yet. (The ownScrewSettling guard above already held this
@@ -4332,14 +4602,14 @@ function updatePlankPhysics(dt){
         // landing, so by the time we get here it's genuinely time to react.)
         if(!p._physFree) beginPhysicalFreedom(p);
         // reduced-motion mode intentionally skips the fall animation
-        // entirely (see releasePlank) — don't run the sim in the meantime,
+        // entirely (see releasePlank) - don't run the sim in the meantime,
         // just wait quietly for the puzzle-capacity gate to clear
         if(!reduceMotion) stepFreeBody(p,dt);
       }
     } else if(p.state==='RELEASING'){
       if(!reduceMotion) stepFreeBody(p,dt);
     }
-    // item 144 — a single corrupted plank (NaN/Infinity from some future
+    // item 144 - a single corrupted plank (NaN/Infinity from some future
     // edge case in the math above) must never be allowed to silently
     // propagate into plankWorldPolygon/collision/rendering for the rest of
     // the game. Catch it right here, per-plank, and hard-recover: freeze
@@ -4361,17 +4631,17 @@ function updatePlankPhysics(dt){
 }
 
 // once a plank fully leaves, whatever cells it used to occupy that no other
-// still-active plank also claims become new, permanent open holes — the
+// still-active plank also claims become new, permanent open holes - the
 // board gains capacity as it empties out, instead of that space just
 // vanishing from the game's accounting
 function reclaimVacatedCells(p){
   for(const cell of p.cells){
-    // "still claimed" must mean genuinely still resting there (PINNED) — not
+    // "still claimed" must mean genuinely still resting there (PINNED) - not
     // merely not-yet-fully-GONE. Two planks sharing a cell can both start
     // releasing in the very same instant (their shared bolt was the last pin
     // for each of them); if this checked "!==GONE" here, each one would see
     // the other already in RELEASING and defer to it, and since neither is
-    // ever PINNED again, NEITHER would ever reclaim the cell — a permanent
+    // ever PINNED again, NEITHER would ever reclaim the cell - a permanent
     // blank gap. Once a plank starts releasing it no longer needs to keep
     // drawing a hole there, so it should never block the other from claiming it.
     const stillClaimed = level.planks.some(o=>
@@ -4383,9 +4653,9 @@ function reclaimVacatedCells(p){
   }
 }
 function checkWin(){
-  if(!level) return;
+  if(!level || gameState!=='playing') return;
   // a plank can finish sliding away while its last screw is still WAITING
-  // for the player to tap a hole (the two animations run in parallel) — never
+  // for the player to tap a hole (the two animations run in parallel) - never
   // complete the level until that placement has actually happened
   if(liftedScrew) return;
   if(level.planks.every(p=>p.state==='GONE')){
@@ -4394,7 +4664,7 @@ function checkWin(){
     setTimeout(showWinModal, reduceMotion?250:900);
   }
 }
-// the win "moment" — a gentle camera pull-back plus confetti synced with the
+// the win "moment" - a gentle camera pull-back plus confetti synced with the
 // fanfare, played out over the (now-empty) board before the modal covers it
 function celebrateWin(){
   sndWin();
@@ -4411,19 +4681,19 @@ function celebrateWin(){
   }
 }
 function undo(){
-  if(level && level.engine==='v2'){ toast('Undo not available on this test level yet'); return; } // deferred — plan's "undo-as-snapshot" pass
+  if(level && level.engine==='v2'){ toast('Power-up not available in this level'); return; }
   if(charges.undo<=0){ toast('No undo charges left'); return; }
   const last=history[history.length-1];
   if(!last){ toast('Nothing to undo'); return; }
   const s=screwsById[last.screwId];
-  // where THIS move picked the screw up from — its own home, unless it was
+  // where THIS move picked the screw up from - its own home, unless it was
   // already a parked bolt being relocated again (older history entries from
   // before that was possible default to "its own home", same as always)
   const srcType = last.srcType || 'plank';
   const srcPlankId = last.srcType ? last.srcPlankId : s.plankId;
   const srcIndex = last.srcType!=null ? last.srcIndex : s.homeIndex;
   const srcPlank = srcType==='plank' ? planksById[srcPlankId] : null;
-  if(srcPlank && srcPlank.state==='GONE'){ toast("Too late — that plank already slid away"); return; }
+  if(srcPlank && srcPlank.state==='GONE'){ toast("Too late - that plank already slid away"); return; }
   history.pop();
   killAnimatorsByTag('remove_'+s.id);
   if(srcPlank) killAnimatorsByTag('release_'+srcPlank.id);
@@ -4437,7 +4707,7 @@ function undo(){
       const owners=level.cellOwners[destCell.row+'_'+destCell.col];
       setOccupant(destPlank, last.destIndex, null);
       // freeing this slot might be exactly what a plank stuck "fully filled
-      // but nothing left of its own pinning it" was waiting for — check every
+      // but nothing left of its own pinning it" was waiting for - check every
       // plank that shares this cell, not just the one it was recorded under
       (owners ? owners.map(o=>o.plankId) : [destPlank.id]).forEach(checkPlankRelease);
     }
@@ -4445,7 +4715,7 @@ function undo(){
     const ds=level.decoSlots[last.destIndex];
     if(ds && ds.occupant===s.id) ds.occupant=null;
   }
-  // put it back exactly where this move picked it up from — its true home
+  // put it back exactly where this move picked it up from - its true home
   // re-locks and re-pins, anywhere else goes back to parked/inert. Compared
   // by actual (row,col), since a shared cell can be recorded under either of
   // its owning planks.
@@ -4466,7 +4736,7 @@ function undo(){
   updateHUD();
 }
 // is there anywhere on the board this screw could actually go right now?
-// if not, it simply cannot be removed — the real strategic tension
+// if not, it simply cannot be removed - the real strategic tension
 function hasRoomFor(s){
   const loc=locateScrew(s);
   if(!loc) return false;
@@ -4485,24 +4755,24 @@ function findBestHintTarget(){
   });
   return candidates[0];
 }
-// the "screwdriver" tool — a targeted power-up that instantly pulls the
+// the "screwdriver" tool - a targeted power-up that instantly pulls the
 // single safest bolt for you, rather than just pointing at it
 function useScrewdriver(){
   if(!level || gameState!=='playing') return;
-  if(level.engine==='v2'){ toast('Not available on this test level yet'); return; } // deferred — "KEEP but postpone" per plan
+  if(level.engine==='v2'){ toast('Power-up not available in this level'); return; }
   if(liftedScrew){ toast('Place that bolt in a hole first'); return; }
   if(charges.screwdriver<=0){ toast('No charges left'); return; }
   const target=findBestHintTarget();
-  if(!target){ toast('Nothing left to pull — the board is full'); return; }
+  if(!target){ toast('Nothing left to pull - the board is full'); return; }
   charges.screwdriver--; updateHUD();
   pressPulse(target);
   autoRemoveScrew(target);
 }
-// the "quick-clear" tool — instantly pulls every currently open bolt at once,
+// the "quick-clear" tool - instantly pulls every currently open bolt at once,
 // re-checking room for each one as it fires since capacity drains as it goes
 function useQuickClear(){
   if(!level || gameState!=='playing') return;
-  if(level.engine==='v2'){ toast('Not available on this test level yet'); return; } // deferred — "KEEP but postpone" per plan
+  if(level.engine==='v2'){ toast('Power-up not available in this level'); return; }
   if(liftedScrew){ toast('Place that bolt in a hole first'); return; }
   if(charges.quickclear<=0){ toast('No charges left'); return; }
   const targets=level.screws.filter(s=>s.state==='LOCKED' && getTopScrewAt(level,s.row,s.col)?.id===s.id);
@@ -4522,23 +4792,34 @@ canvas.addEventListener('pointerdown', (e)=>{
   const pt=pointerToBoard(e);
   if(level && level.engine==='v2'){
     const worldPt=screenToWorld(pt.x,pt.y);
-    lastPointerPtWorldV2=worldPt; // debug overlay only — see drawDebugPhysicsV2
+    lastPointerPtWorldV2=worldPt; // debug overlay only - see drawDebugPhysicsV2
     if(liftedScrewV2){
       const hole=pickEmptyHoleV2(worldPt);
       if(hole){ placeScrewInHoleV2(hole); return; }
       
+      const swapScrew=pickScrewV2(worldPt);
+      if(swapScrew && swapScrew!==liftedScrewV2){
+        const srcLoc=liftedScrewV2._liftSrc;
+        let srcHole=null;
+        if(srcLoc){
+          if(srcLoc.type==='plateStack' && srcLoc.hostPlates && srcLoc.hostPlates.length>0){
+            srcHole={type:'undo', plateId:srcLoc.hostPlates[0].plateId, holeId:srcLoc.hostPlates[0].holeId};
+          } else if(srcLoc.type==='board'){
+            srcHole={type:'board', hole:srcLoc.hole};
+          }
+        }
+        if(srcHole){
+          placeScrewInHoleV2(srcHole);
+          pressPulse(swapScrew);
+          beginLiftV2(swapScrew);
+          return;
+        }
+      }
       sndDenied();
       return;
     }
     const hitScrew=pickScrewV2(worldPt);
     if(hitScrew){
-      if(!hasRoomForV2(hitScrew)){
-        const loc=locateScrewV2(hitScrew);
-        const plate = loc && loc.type==='plateStack' ? platesByIdV2[loc.hostPlates[0].plateId] : (loc && loc.type==='plate' ? platesByIdV2[loc.plateId] : null);
-        if(plate) deniedFeedbackPlateV2(plate);
-        toast('No open holes left — nowhere for it to go');
-        return;
-      }
       pressPulse(hitScrew);
       beginLiftV2(hitScrew);
       return;
@@ -4547,9 +4828,9 @@ canvas.addEventListener('pointerdown', (e)=>{
     if(plate) deniedFeedbackPlateV2(plate);
     return;
   }
-  lastPointerPt=pt; // debug overlay only — see drawDebugPhysics
+  lastPointerPt=pt; // debug overlay only - see drawDebugPhysics
   if(liftedScrew){
-    // a bolt is out and waiting — the only thing a tap can do now is land on
+    // a bolt is out and waiting - the only thing a tap can do now is land on
     // an open hole to place it there
     const hole=pickEmptyHole(pt);
     if(hole){ placeScrewInHole(hole); return; }
@@ -4561,7 +4842,7 @@ canvas.addEventListener('pointerdown', (e)=>{
         const loc=locateScrew(swapScrew);
         const plank = loc && loc.type==='plank' ? loc.plank : planksById[swapScrew.plankId];
         deniedFeedbackPlank(plank);
-        toast('No open holes left — nowhere for it to go');
+        toast('No open holes left - nowhere for it to go');
         return;
       }
       const srcLoc=liftedScrew._liftSrc;
@@ -4578,13 +4859,13 @@ canvas.addEventListener('pointerdown', (e)=>{
   const hitScrew=pickScrew(pt); // always the topmost/tappable one at the nearest cell
   if(hitScrew){
     if(!hasRoomFor(hitScrew)){
-      // every hole on the board is currently occupied — this screw genuinely
+      // every hole on the board is currently occupied - this screw genuinely
       // cannot come out right now, not until something opens up (Undo, or a
       // plank elsewhere releasing and taking its passengers with it)
       const loc=locateScrew(hitScrew);
       const plank = loc && loc.type==='plank' ? loc.plank : planksById[hitScrew.plankId];
       deniedFeedbackPlank(plank);
-      toast('No open holes left — nowhere for it to go');
+      toast('No open holes left - nowhere for it to go');
       return;
     }
     pressPulse(hitScrew); // instant feedback, before the removal tween starts
@@ -4594,22 +4875,21 @@ canvas.addEventListener('pointerdown', (e)=>{
   const plank=findPlankAtPoint(pt);
   if(plank) deniedFeedbackPlank(plank); // tapped something, just not a live target
 });
-// developer/debug overlay toggle (item 32) — not a UI button on purpose,
-// this is a diagnostic aid, not a player-facing feature
-window.addEventListener('keydown',(e)=>{
-  if(e.key==='d'||e.key==='D'){ DEBUG_PHYSICS=!DEBUG_PHYSICS; toast('Debug physics: '+(DEBUG_PHYSICS?'ON':'OFF')); }
-  if(e.key==='t'||e.key==='T'){ runGapClearanceTestV2(); }
-  if(e.key==='r'||e.key==='R'){ runPhysicsRegressionSuiteV2(); }
-});
-
 /* ------------------------------------------------------------ save/progress ----- */
 const SAVE_KEY='pinplank_save_v1';
-// localStorage persistence disabled for now (was carrying progress over
-// between test sessions) — save/load are in-memory only, always fresh on reload
+
 function loadSave(){
-  return {unlocked:TOTAL_LEVELS,stars:{},settings:{sound:true,motion:false}}; // TESTING: all levels unlocked
+  try {
+    const saved = localStorage.getItem(SAVE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return {unlocked:1, stars:{}, settings:{sound:true, motion:false}};
 }
-function writeSave(s){ /* no-op — persistence disabled for testing */ }
+function writeSave(s){
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+  } catch(e) {}
+}
 let save=loadSave();
 soundOn=save.settings.sound!==false;
 reduceMotion=!!save.settings.motion;
@@ -4623,8 +4903,14 @@ function saveProgress(stars){
 /* ------------------------------------------------------------ UI wiring --------- */
 function $(id){ return document.getElementById(id); }
 function showScreen(name){
-  ['screen-menu','screen-levels','screen-settings'].forEach(id=>$(id).hidden = (id!== 'screen-'+name));
-  if(!name){ ['screen-menu','screen-levels','screen-settings'].forEach(id=>$(id).hidden=true); }
+  if(name==='menu' || !name){
+    $('screen-menu').hidden = !name;
+    $('screen-levels').hidden = true;
+    $('screen-settings').hidden = true;
+  } else {
+    $('screen-levels').hidden = (name!=='levels');
+    $('screen-settings').hidden = (name!=='settings');
+  }
 }
 let toastTimer=null;
 function toast(msg){
@@ -4635,14 +4921,14 @@ function updateHUD(){
   $('hud-lvl-num').textContent=currentLevelIndex+1;
   $('btn-undo').classList.toggle('disabled', history.length===0 || charges.undo<=0);
   $('badge-undo').textContent=charges.undo;
-  $('badge-screwdriver').textContent=charges.screwdriver;
-  $('badge-quickclear').textContent=charges.quickclear;
-  $('btn-screwdriver').classList.toggle('disabled', charges.screwdriver<=0);
-  $('btn-quickclear').classList.toggle('disabled', charges.quickclear<=0);
+  refreshTimerHUD();
 }
 function backToMenu(){
   gameState='menu';
   $('hud').hidden=true; $('bottombar').hidden=true;
+  $('modal-win').hidden=true;
+  $('modal-lose').hidden=true;
+  $('modal-confirm').hidden=true;
   $('continue-lvl').textContent=Math.min(save.unlocked,TOTAL_LEVELS);
   showScreen('menu');
 }
@@ -4654,40 +4940,64 @@ function buildLevelGrid(){
     btn.className='level-tile'+(locked?' locked':'');
     const stars=save.stars[i]||0;
     btn.innerHTML='<div>'+(i+1)+'</div><div class="stars">'+(stars?'★'.repeat(stars):'')+'</div>';
-    if(!locked) btn.addEventListener('click', ()=>{ loadLevel(i); });
+    if(!locked) btn.addEventListener('click', ()=>{
+      confirmQuit('Abandon Level?', () => loadLevel(i));
+    });
     grid.appendChild(btn);
   }
 }
 function showWinModal(){
-  const stars = undosUsed===0 ? 3 : (undosUsed<=2 ? 2 : 1);
+  const stars = calculateWinStars();
   saveProgress(stars);
   sndWin();
-  // stars pop in one at a time instead of all appearing at once — each one
+  // stars pop in one at a time instead of all appearing at once - each one
   // gets its own tiny "ding" so the reveal reads as an escalating reward,
   // not a static readout
   const starsEl=$('win-stars');
   starsEl.innerHTML='';
   for(let i=0;i<3;i++){
     const span=document.createElement('span');
-    span.textContent = i<stars ? '⭐' : '☆';
+    span.textContent = i<stars ? '★' : '☆';
     span.style.animationDelay=(i*160)+'ms';
     starsEl.appendChild(span);
     if(i<stars) setTimeout(()=>playTone(660+i*160,.18,'triangle',.2), i*160+120);
   }
-  $('win-moves').textContent=movesUsed;
+  const activeTime=Math.max(0, levelTimeLimit-levelTimeRemaining);
+  $('win-time-stat').textContent='Active time: ' + formatClock(activeTime);
+  $('modal-lose').hidden=true;
   $('modal-win').hidden=false;
   $('hud').hidden=true; $('bottombar').hidden=true;
 }
 
 $('btn-play').addEventListener('click', ()=>{ ensureAudio(); loadLevel(Math.min(save.unlocked-1,TOTAL_LEVELS-1)); });
 $('btn-levelselect').addEventListener('click', ()=>{ buildLevelGrid(); showScreen('levels'); });
-$('btn-levels-back').addEventListener('click', ()=> showScreen('menu'));
+$('btn-levels-back').addEventListener('click', ()=> showScreen(gameState==='menu' ? 'menu' : ''));
 $('btn-settings').addEventListener('click', ()=> showScreen('settings'));
-$('btn-settings-back').addEventListener('click', ()=> showScreen('menu'));
+$('btn-settings-back').addEventListener('click', ()=> showScreen(gameState==='menu' ? 'menu' : ''));
 $('btn-levels').addEventListener('click', ()=>{ buildLevelGrid(); showScreen('levels'); });
 $('btn-undo').addEventListener('click', undo);
-$('btn-screwdriver').addEventListener('click', useScrewdriver);
-$('btn-quickclear').addEventListener('click', useQuickClear);
+$('btn-menu').addEventListener('click', ()=> confirmQuit('Quit to Menu?', backToMenu));
+
+let pendingConfirmAction = null;
+function confirmQuit(title, action) {
+  if (gameState === 'playing' && history.length > 0) {
+    $('confirm-title').textContent = title;
+    pendingConfirmAction = action;
+    $('modal-confirm').hidden = false;
+  } else {
+    action();
+  }
+}
+$('btn-confirm-no').addEventListener('click', () => {
+  $('modal-confirm').hidden = true;
+  pendingConfirmAction = null;
+});
+$('btn-confirm-yes').addEventListener('click', () => {
+  $('modal-confirm').hidden = true;
+  if(pendingConfirmAction) pendingConfirmAction();
+  pendingConfirmAction = null;
+});
+
 function syncSoundUI(){
   $('sw-sound').classList.toggle('on', soundOn);
   $('sound-icon').style.opacity = soundOn?'1':'.4';
@@ -4699,11 +5009,18 @@ function toggleSound(){
 $('btn-sound').addEventListener('click', toggleSound);
 $('sw-sound').addEventListener('click', toggleSound);
 $('btn-restart').addEventListener('click', ()=>{ loadLevel(currentLevelIndex); });
-$('btn-menu').addEventListener('click', backToMenu);
 $('btn-win-menu').addEventListener('click', ()=>{ $('modal-win').hidden=true; backToMenu(); });
 $('btn-win-next').addEventListener('click', ()=>{
   $('modal-win').hidden=true;
   loadLevel(Math.min(currentLevelIndex+1, TOTAL_LEVELS-1));
+});
+$('btn-lose-retry').addEventListener('click', ()=>{
+  $('modal-lose').hidden=true;
+  loadLevel(currentLevelIndex);
+});
+$('btn-lose-menu').addEventListener('click', ()=>{
+  $('modal-lose').hidden=true;
+  backToMenu();
 });
 $('sw-motion').addEventListener('click', ()=>{
   reduceMotion=!reduceMotion; save.settings.motion=reduceMotion; writeSave(save);
@@ -4720,13 +5037,14 @@ $('sw-motion').classList.toggle('on', reduceMotion);
 let lastT=performance.now();
 function loop(now){
   // requestAnimationFrame is re-armed in a finally block so a single bad frame
-  // (an exception thrown mid-render) can never permanently freeze the board —
+  // (an exception thrown mid-render) can never permanently freeze the board -
   // it just skips that one frame and keeps going.
   try{
     const dt=Math.min(.05,(now-lastT)/1000); lastT=now;
     if(!reduceMotion) idleT += dt;
     tickAnimators(now);
     updatePlankPhysics(dt);
+    updateLevelTimer(dt);
     updateParticles(dt);
     render(level);
   }catch(err){
