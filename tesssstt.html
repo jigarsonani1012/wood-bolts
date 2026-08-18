@@ -1663,6 +1663,14 @@ function getScrewWorldPositionV2(screw, structuralOnly=false){
   // Use currentLocation if seated
   if(screw.state==='LOCKED'||screw.state==='REMOVED'){
     if(screw.currentLocation){
+      if(screw.currentLocation.type === 'plateStack' && screw.currentLocation.hostPlates && screw.currentLocation.hostPlates.length > 0) {
+        const topHost = screw.currentLocation.hostPlates[0];
+        const p = platesByIdV2[topHost.plateId];
+        if(p) return getPlateHoleWorldPosition(p, topHost.holeId);
+      } else if (screw.currentLocation.type === 'plate') {
+        const p = platesByIdV2[screw.currentLocation.plateId];
+        if(p) return getPlateHoleWorldPosition(p, screw.currentLocation.holeId);
+      }
       const bh = level.boardHoles.find(h=>h.id === screw.currentLocation.boardHoleId);
       if(bh) return {x: bh.x, y: bh.y};
     }
@@ -2307,7 +2315,7 @@ function isHoleBlockedByPlateV2(x,y,ignorePlateIds){
 const HOLE_ALIGNMENT_TOLERANCE_V2=12;
 function validateScrewDestinationV2(screw, boardHole){
   if(!screw || !boardHole) return {valid:false, reason:'missing'};
-  if(boardHole.occupant!==null) return {valid:false, reason:'occupied', boardHole};
+  if(boardHole.occupant!==null && boardHole.occupant!==screw.id) return {valid:false, reason:'occupied', boardHole};
   const boardPos={x:boardHole.x,y:boardHole.y};
   const covering=[];
   const aligned=[];
@@ -2332,7 +2340,7 @@ function validateScrewDestinationV2(screw, boardHole){
 function findEmptySlotWorldV2(fromX,fromY,screw){
   let best=null,bestD=Infinity;
   for(const bh of level.boardHoles){
-    if(bh.occupant!==null) continue;
+    if(bh.occupant!==null && bh.occupant!==screw.id) continue;
     const validation=validateScrewDestinationV2(screw,bh);
     if(!validation.valid) continue;
     const d=Math.hypot(fromX-bh.x,fromY-bh.y);
@@ -2345,7 +2353,7 @@ function pickEmptyHoleV2(worldPt){
   const R=28;
   let best=null,bestD=Infinity;
   for(const bh of level.boardHoles){
-    if(bh.occupant!==null) continue;
+    if(bh.occupant!==null && bh.occupant!==liftedScrewV2.id) continue;
     const validation=validateScrewDestinationV2(liftedScrewV2,bh);
     if(!validation.valid) continue;
     const d=Math.hypot(worldPt.x-bh.x,worldPt.y-bh.y);
@@ -2361,11 +2369,11 @@ function hasRoomForV2(s){
 }
 function pickScrewV2(worldPt){
   if(!level) return null;
-  const R=22;
+  const R=28;
   let best=null,bestD=Infinity;
   for(const s of level.screws){
     if(!isPickableScrewV2(s)) continue;
-    const pos=getScrewWorldPositionV2(s);
+    let pos=getScrewWorldPositionV2(s);
     const d=Math.hypot(worldPt.x-pos.x,worldPt.y-pos.y);
     const rank = s.state==='LOCKED' ? 0 : 1;
     if(d<R && (d<bestD || (d===bestD && best && rank < (best.state==='LOCKED' ? 0 : 1)))){
@@ -2428,13 +2436,8 @@ function beginLiftV2(s){
     // clearing the material" rather than "popping up".
     addAnimator(reduceMotion?90:230, Ease.outCubic, t=>{
       s.animRot=t*baseSpin; s.animY=-Math.pow(t,1.6)*16; s.animScale=1+t*0.14;
-      // Mark as cleared when visually mostly out of the hole
       if(t > 0.8 && !s._sourceCleared){
         s._sourceCleared = true;
-        // Physical clearance triggers plate release immediately, not at placement
-        if(s._liftSrcPlates){
-          s._liftSrcPlates.forEach(pid => checkPlateReleaseV2(pid));
-        }
       }
     }, ()=>{
       s._sourceCleared = true; // guarantee
@@ -2471,55 +2474,101 @@ function beginLiftV2(s){
       addAnimator(reduceMotion?1:180, Ease.outCubic, t3=>{ s.animY=lerp(fromY,0,t3); s.animScale=lerp(fromScale,1,t3); }, ()=>{ s.animY=0; s.animScale=1; }, 'settle_wait_'+s.id);
     }, 'remove_'+s.id);
   }
-  function placeScrewInHoleV2(hole){
-    const s=liftedScrewV2;
-    if(!s) return;
-    
-    // 1. Resolve to canonical board hole
-    let boardHole = hole.type==='board' ? hole.hole : null;
+  function resolvePlacementV2(screw, rawHole){
+    let boardHole = rawHole.type==='board' ? rawHole.hole : null;
     if(!boardHole){
-      const pos = hole.type==='plate' ? getPlateHoleWorldPosition(hole.plate || platesByIdV2[hole.plateId], hole.holeId) : null;
+      const pos = rawHole.type==='plate' ? getPlateHoleWorldPosition(rawHole.plate || platesByIdV2[rawHole.plateId], rawHole.holeId) : null;
       if(pos){
         boardHole = level.boardHoles.find(bh=>Math.hypot(bh.x-pos.x,bh.y-pos.y)<=2) || null;
       }
     }
-    
-    // 2. Validate
-    const validation = validateScrewDestinationV2(s, boardHole);
-    if(!validation.valid){
-      sndDenied();
-      return;
+    const validation = validateScrewDestinationV2(screw, boardHole);
+    if(!validation.valid) return { valid: false };
+
+    let isStructural = false;
+    if(boardHole.id === screw._originalBoardMountId){
+      const validRefs = screw.holeRefs.filter(ref=>{
+        const p=platesByIdV2[ref.plateId];
+        if(!p || p.state==='GONE') return false;
+        const pPos=getPlateHoleWorldPosition(p, ref.holeId);
+        return Math.hypot(pPos.x-boardHole.x,pPos.y-boardHole.y)<=HOLE_ALIGNMENT_TOLERANCE_V2;
+      });
+      isStructural = validRefs.length > 0;
     }
     
-    // 3. Immediately reserve the destination occupancy to prevent duplicate placements
-    boardHole.occupant=s.id;
-    s._destinationBoardId = boardHole.id; // Remember where we are going
-    
-    // Select primary host plate (topmost) if any for visual depth, but retain ALL aligned plates for physical stacking
     let hostPlates = [];
-    if (validation.alignedPlateHoles.length > 0) {
+    if (validation.alignedPlateHoles && validation.alignedPlateHoles.length > 0) {
       hostPlates = validation.alignedPlateHoles.map(m => ({
         plateId: m.plateId,
         holeId: m.holeId
       }));
     }
     
-    // 4. Determine if it will be LOCKED vs REMOVED upon landing
-    let isOwnHome = false;
-    if(boardHole.id === s._originalBoardMountId){
-      const validRefs = s.holeRefs.filter(ref=>{
+    return {
+      valid: true,
+      boardHole: boardHole,
+      boardHoleId: boardHole.id,
+      isStructural: isStructural,
+      hostPlates: hostPlates,
+      primaryHost: hostPlates.length > 0 ? hostPlates[0] : null,
+      worldX: boardHole.x,
+      worldY: boardHole.y
+    };
+  }
+
+  function commitPlacementResultV2(screw, placement){
+    screw.state = placement.isStructural ? 'LOCKED' : 'REMOVED';
+    screw._destinationBoardId = null;
+    
+    if(placement.hostPlates.length > 0) {
+       screw.currentLocation = {
+         type: 'plateStack',
+         boardHoleId: placement.boardHoleId,
+         hostPlates: placement.hostPlates
+       };
+       for(const hp of placement.hostPlates) {
+         const p = platesByIdV2[hp.plateId];
+         if(p) {
+           const h = plateHoleById(p, hp.holeId);
+           if(h) h.occupant = screw.id;
+         }
+       }
+    } else {
+       screw.currentLocation = {
+         type: 'board',
+         boardHoleId: placement.boardHoleId
+       };
+    }
+    placement.boardHole.occupant = screw.id;
+    
+    if(placement.isStructural){
+      const structuralRefs = screw.holeRefs.filter(ref=>{
         const p=platesByIdV2[ref.plateId];
         if(!p || p.state==='GONE') return false;
         const pPos=getPlateHoleWorldPosition(p, ref.holeId);
-        return Math.hypot(pPos.x-boardHole.x,pPos.y-boardHole.y)<=HOLE_ALIGNMENT_TOLERANCE_V2;
+        return Math.hypot(pPos.x-placement.boardHole.x,pPos.y-placement.boardHole.y)<=HOLE_ALIGNMENT_TOLERANCE_V2;
       });
-      isOwnHome = validRefs.length > 0;
+      for(const ref of structuralRefs) setHoleOccupant(ref.plateId,ref.holeId,screw.id);
     }
+  }
+
+  function placeScrewInHoleV2(hole){
+    const s=liftedScrewV2;
+    if(!s) return;
+    
+    const placement = resolvePlacementV2(s, hole);
+    if(!placement.valid){
+      sndDenied();
+      return;
+    }
+    
+    placement.boardHole.occupant=s.id;
+    s._destinationBoardId = placement.boardHoleId;
     
     const last=history[history.length-1];
     if(last && last.screwId===s.id){
       last.destType='board';
-      last.destBoardId=boardHole.id;
+      last.destBoardId=placement.boardHoleId;
     }
     
     liftedScrewV2=null;
@@ -2531,51 +2580,23 @@ function beginLiftV2(s){
     const home = srcLoc && srcLoc.type==='plateStack' ? getPlateHoleWorldPosition(platesByIdV2[srcLoc.hostPlates[0].plateId],srcLoc.hostPlates[0].holeId) : (srcLoc ? {x:srcLoc.hole.x,y:srcLoc.hole.y} : {x:s.x, y:s.y});
   
     addAnimator(reduceMotion?90:260, Ease.inOutQuad, t2=>{
-      const liveHole = {x:boardHole.x,y:boardHole.y};
+      let liveHole = {x:placement.boardHole.x, y:placement.boardHole.y};
+      if(placement.primaryHost){
+        const p = platesByIdV2[placement.primaryHost.plateId];
+        if(p) liveHole = getPlateHoleWorldPosition(p, placement.primaryHost.holeId);
+      }
       s.travelX=lerp(0, liveHole.x-home.x, t2);
       s.travelY=lerp(0, liveHole.y-home.y, t2) - Math.sin(t2*Math.PI)*20;
       s.animRot=baseSpin+t2*Math.PI*2*1.4;
     }, ()=>{
       s._liftSrc=null;
-      s._destinationBoardId = null;
-      s.state = isOwnHome ? 'LOCKED' : 'REMOVED';
       
-      // Assign definitive physical location
-      if(hostPlates.length > 0) {
-         s.currentLocation = {
-           type: 'plateStack',
-           boardHoleId: boardHole.id,
-           hostPlates: hostPlates
-         };
-         for(const hp of hostPlates) {
-           const p = platesByIdV2[hp.plateId];
-           if(p) {
-             const h = plateHoleById(p, hp.holeId);
-             if(h) h.occupant = s.id;
-           }
-         }
-      } else {
-         s.currentLocation = {
-           type: 'board',
-           boardHoleId: boardHole.id
-         };
-      }
-      
-      // Update plate hole structural ties if locked
-      if(isOwnHome){
-        const structuralRefs = s.holeRefs.filter(ref=>{
-          const p=platesByIdV2[ref.plateId];
-          if(!p || p.state==='GONE') return false;
-          const pPos=getPlateHoleWorldPosition(p, ref.holeId);
-          return Math.hypot(pPos.x-boardHole.x,pPos.y-boardHole.y)<=HOLE_ALIGNMENT_TOLERANCE_V2;
-        });
-        for(const ref of structuralRefs) setHoleOccupant(ref.plateId,ref.holeId,s.id);
-      }
+      commitPlacementResultV2(s, placement);
       
       s.travelX=0; s.travelY=0; s.animRot=0;
       updateHUD();
       sndSettle();
-      const landedAt = {x:boardHole.x,y:boardHole.y};
+      const landedAt = {x:placement.boardHole.x,y:placement.boardHole.y};
       const landedScreen=worldToScreen(landedAt.x,landedAt.y);
       spawnPopParticles(landedScreen.x,landedScreen.y,'#f1e2b8');
       
@@ -2583,7 +2604,17 @@ function beginLiftV2(s){
         s.pressScale = t<0.3 ? lerp(1,0.86,t/0.3) : t<0.6 ? lerp(0.86,1.1,(t-0.3)/0.3) : lerp(1.1,1,(t-0.6)/0.4);
       }, ()=>{ s.pressScale=1; }, 'settle_'+s.id);
       
-      if(!isOwnHome){
+      if(!placement.isStructural){
+        if(srcLoc){
+          if(srcLoc.type==='plateStack' && srcLoc.hostPlates){
+            srcLoc.hostPlates.forEach(hp => checkPlateReleaseV2(hp.plateId));
+          } else if(srcLoc.type==='plate'){
+            checkPlateReleaseV2(srcLoc.plateId);
+          }
+        }
+        if(s._liftSrcPlates){
+          s._liftSrcPlates.forEach(pid => checkPlateReleaseV2(pid));
+        }
         checkWinV2();
       }
     }, 'remove_'+s.id);
@@ -2623,7 +2654,7 @@ function drawBoardHolesV2(lvl){
         p.state!=='GONE' && p.holes.some(h=>{
           if(h.occupant!==s.id) return false;
           const worldPos=getPlateHoleWorldPosition(p,h.id);
-          return Math.hypot(worldPos.x-bh.x, worldPos.y-bh.y)<=2;
+          return Math.hypot(worldPos.x-bh.x, worldPos.y-bh.y)<=HOLE_ALIGNMENT_TOLERANCE_V2;
         })
       );
       if(isMirroredByPlate) continue;
