@@ -205,7 +205,7 @@ button{font-family:inherit;}
   <canvas id="board"></canvas>
 
   <div id="hud" hidden>
-    <button class="socket" id="btn-levels" aria-label="Level select"><span class="lvl-num" id="hud-lvl-num">1</span></button>
+    <button class="socket" id="btn-levels" aria-label="Levels"><span class="lvl-num" id="hud-lvl-num">1</span></button>
     <div class="socket timer-socket ready" id="hud-timer" aria-label="Level timer starts after your first move">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="13" r="7.5"/>
@@ -214,10 +214,6 @@ button{font-family:inherit;}
       </svg>
       <span class="timer-value" id="hud-timer-text">READY</span>
     </div>
-    <button class="socket" id="btn-undo" aria-label="Undo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h11a5 5 0 0 1 0 10h-2M3 10l5-5M3 10l5 5"/></svg>
-      <span class="badge" id="badge-undo">5</span>
-    </button>
   </div>
 
   <div id="bottombar" hidden>
@@ -238,8 +234,11 @@ button{font-family:inherit;}
       <div class="menu-actions">
         <button class="btn btn-primary" id="btn-play">&#9654; Play - Level <span id="continue-lvl">1</span></button>
         <div class="menu-row">
-          <button class="btn" id="btn-levelselect">Level Select</button>
+          <button class="btn" id="btn-levelselect">Levels</button>
           <button class="btn" id="btn-settings">Settings</button>
+        </div>
+        <div class="menu-row">
+          <button class="btn btn-ghost" id="btn-howtoplay">How to Play</button>
         </div>
       </div>
     </div>
@@ -249,7 +248,7 @@ button{font-family:inherit;}
   <div class="screen" id="screen-levels" hidden>
     <div class="panel-card">
       <div class="panel-head">
-        <div class="panel-title">Level Select</div>
+        <div class="panel-title">Levels</div>
         <button class="icon-btn" id="btn-levels-back" aria-label="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
@@ -270,6 +269,25 @@ button{font-family:inherit;}
       <div class="setting-row"><label>Sound</label><div class="switch on" id="sw-sound"></div></div>
       <div class="setting-row"><label>Reduce Motion</label><div class="switch" id="sw-motion"></div></div>
       <button class="btn btn-ghost" id="btn-reset-progress" style="margin-top:8px;">Reset Progress</button>
+    </div>
+  </div>
+
+  <!-- ================= HOW TO PLAY ================= -->
+  <div class="screen" id="screen-howtoplay" hidden>
+    <div class="panel-card" style="width:min(450px,100%);">
+      <div class="panel-head">
+        <div class="panel-title">How to Play</div>
+        <button class="icon-btn" id="btn-howtoplay-back" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div style="color:var(--text-soft); font-size: 1.0rem; line-height: 1.5; text-align: left; padding: 0 10px;">
+        <p style="margin-bottom:12px;"><b>Goal:</b> Clear all wooden planks from the board before the timer runs out!</p>
+        <p style="margin-bottom:12px;"><b>1. Tap a Screw:</b> Tap any lit-up screw to remove it. (Dark screws are blocked by planks above them).</p>
+        <p style="margin-bottom:12px;"><b>2. Find a Hole:</b> Tap an empty hole on the board to place the screw.</p>
+        <p style="margin-bottom:12px;"><b>3. Free the Planks:</b> When a plank has no more screws holding it, it falls off!</p>
+        <p style="color:var(--text-faint);"><b>Pro Tip:</b> If you run out of empty holes to put your screws, you will get stuck! Think ahead.</p>
+      </div>
     </div>
   </div>
 
@@ -770,7 +788,7 @@ const HAND_LEVELS=[
 // HAND_LEVELS/generateLevel/buildLevel are left completely intact and untouched
 // below; they're simply not reachable from getLevel anymore, kept only as
 // reference/fallback.
-const TOTAL_LEVELS=300;
+const TOTAL_LEVELS=10000;
 // grid dimensions AND plate count both grow as the player advances - not a
 // fixed 3x8 lattice forever. Cols grow slowly (board gets wider), rows grow
 // faster (board gets taller/denser), and plate count is capped against the
@@ -778,10 +796,10 @@ const TOTAL_LEVELS=300;
 // board. Difficulty ramps noticeably harder the further in you go, not just
 // a flat linear crawl.
 function difficultyForLevelV2(idx){
-  const cols=Math.min(3+Math.floor(idx/8), 6);
-  const rows=Math.min(8+Math.floor(idx/4), 16);
+  const cols=Math.min(5+Math.floor(idx/20), 8);
+  const rows=Math.min(12+Math.floor(idx/10), 24);
   const capacity=Math.floor((cols*rows)/2.3); // roughly how many 2-3-hole plates the lattice can actually hold
-  const plateCount=Math.min(3+Math.floor(idx/2), capacity, 18);
+  const plateCount=Math.min(12+Math.floor(idx/3), capacity, 60);
   return {cols,rows,plateCount};
 }
 function getLevel(idx){
@@ -1774,19 +1792,13 @@ function getScrewWorldPositionV2(screw, structuralOnly=false){
   }
   
   // LIFTING/WAITING/TRAVELING - mid-flight, driven by the same in-flight fields
-  // drawInFlightScrewV2 renders from, so collision/debug always matches what's drawn
-  const loc=screw._liftSrc;
-  let base = {x:screw.x, y:screw.y};
-  if(loc) {
-    if(loc.type==='plateStack' && loc.hostPlates && loc.hostPlates.length>0){
-       // For visual reference during flight, use the topmost plate hole if available
-       base = getPlateHoleWorldPosition(platesByIdV2[loc.hostPlates[0].plateId], loc.hostPlates[0].holeId);
-    } else if(loc.type==='plate'){
-       base = getPlateHoleWorldPosition(platesByIdV2[loc.plateId], loc.holeId);
-    } else if(loc.hole){
-       base = {x:loc.hole.x, y:loc.hole.y};
-    }
-  }
+  // Using the saved source location to anchor the flight animation visually
+  const loc = screw._liftSrc;
+  const base = screw._liftHome || (loc && loc.type==='plateStack' ? getPlateHoleWorldPosition(platesByIdV2[loc.hostPlates[0].plateId], loc.hostPlates[0].holeId) :
+               loc && loc.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[loc.plateId], loc.holeId) :
+               loc ? {x:loc.hole.x, y:loc.hole.y} :
+               {x:screw.x, y:screw.y});
+               
   if(structuralOnly) return base;
   const waitElapsed = screw.state==='WAITING' ? (idleT-(screw._waitStart||idleT)) : 0;
   const hoverBob = screw.state==='WAITING' ? Math.sin(waitElapsed*3)*4*Math.min(1,waitElapsed/0.4) : 0;
@@ -2551,10 +2563,12 @@ function deniedFeedbackPlateV2(plate){
 // converted world->screen (worldToScreen) since the particle system itself is
 // screen-pixel-space, drawn outside the board's world-scale transform.
 function beginLiftV2(s){
+  if (tutorialStep === 1) tutorialStep = 2;
   const loc=locateScrewV2(s);
   const home = loc && loc.type==='plateStack' ? getPlateHoleWorldPosition(platesByIdV2[loc.hostPlates[0].plateId], loc.hostPlates[0].holeId) : (loc && loc.type==='plate' ? getPlateHoleWorldPosition(platesByIdV2[loc.plateId],loc.holeId) : (loc ? {x:loc.hole.x,y:loc.hole.y} : {x:s.x, y:s.y}));
   const homeScreen=worldToScreen(home.x,home.y);
   s._liftSrc=loc;
+  s._liftHome=home;
   const liftedFromPlates = [];
   if(s.state==='LOCKED'){
     for(const ref of s.holeRefs){
@@ -2567,6 +2581,23 @@ function beginLiftV2(s){
     liftedFromPlates.push(s.currentLocation.plateId);
   }
   s._liftSrcPlates = liftedFromPlates;
+  // Pull the screw out of the hole immediately so the board doesn't show a
+  // one-frame "stuck" pause before the lift animation takes over.
+  if(s.currentLocation){
+    const bh = level.boardHoles.find(h=>h.id === s.currentLocation.boardHoleId);
+    if(bh && bh.occupant === s.id) bh.occupant = null;
+    if(s.currentLocation.type === 'plateStack'){
+      for(const hp of s.currentLocation.hostPlates){
+        const p = platesByIdV2[hp.plateId];
+        const hole = p ? plateHoleById(p, hp.holeId) : null;
+        if(hole && hole.occupant === s.id) hole.occupant = null;
+      }
+    } else if(s.currentLocation.type === 'plate'){
+      const p = platesByIdV2[s.currentLocation.plateId];
+      const hole = p ? plateHoleById(p, s.currentLocation.holeId) : null;
+      if(hole && hole.occupant === s.id) hole.occupant = null;
+    }
+  }
   setLiftSourceSealStateV2(s, 'undoable');
   history.push({v2:true, screwId:s.id, srcType:loc ? loc.type : null, srcPlateId:loc && loc.type==='plateStack'?loc.hostPlates[0].plateId:(loc && loc.type==='plate'?loc.plateId:null), srcHoleId:loc && loc.type==='plateStack'?loc.hostPlates[0].holeId:(loc && loc.type==='plate'?loc.holeId:null)});
   movesUsed++;
@@ -2593,23 +2624,7 @@ function beginLiftV2(s){
       s._sourceCleared = true; // guarantee
       sndPop(pitch);
       spawnPopParticles(homeScreen.x,homeScreen.y,'#d8b262');
-      
-      if(s.currentLocation){
-        const bh = level.boardHoles.find(h=>h.id === s.currentLocation.boardHoleId);
-        if(bh && bh.occupant === s.id) bh.occupant = null;
-        if(s.currentLocation.type === 'plateStack'){
-          for(const hp of s.currentLocation.hostPlates){
-            const p = platesByIdV2[hp.plateId];
-            const hole = p ? plateHoleById(p, hp.holeId) : null;
-            if(hole && hole.occupant === s.id) hole.occupant = null;
-          }
-        } else if(s.currentLocation.type === 'plate'){
-          const p = platesByIdV2[s.currentLocation.plateId];
-          const hole = p ? plateHoleById(p, s.currentLocation.holeId) : null;
-          if(hole && hole.occupant === s.id) hole.occupant = null;
-        }
-        s.currentLocation = null;
-      }
+      s.currentLocation = null;
       
       for(const ref of s.holeRefs){
         const p=platesByIdV2[ref.plateId];
@@ -2703,6 +2718,11 @@ function beginLiftV2(s){
   }
 
   function placeScrewInHoleV2(hole){
+    if (tutorialStep === 2) {
+      tutorialStep = 0;
+      tutorialScrewId = null;
+      tutorialHoleId = null;
+    }
     const s=liftedScrewV2;
     if(!s) return;
     const placement = resolvePlacementV2(s, hole);
@@ -2966,6 +2986,222 @@ function renderV2(lvl){
   for(const s of lvl.screws){ if(s.state==='LIFTING'||s.state==='WAITING'||s.state==='TRAVELING') drawInFlightScrewV2(s); }
   if(DEBUG_PHYSICS) drawDebugPhysicsV2(lvl);
   ctx.restore();
+  ctx.restore();
+  drawTutorialOverlayV2(lvl);
+}
+
+function findTutorialMoveV2() {
+  if (!level || level.engine !== 'v2') return;
+  tutorialStep = 0;
+  tutorialScrewId = null;
+  tutorialHoleId = null;
+  
+  let targetScrew = null;
+  for (const s of level.screws) {
+    if (isPickableScrewV2(s) && s.state === 'LOCKED') {
+      targetScrew = s;
+      break;
+    }
+  }
+  if (!targetScrew) return;
+  
+  const openHole = level.boardHoles.find(h => !h.occupant);
+  if (!openHole) return;
+  
+  tutorialScrewId = targetScrew.id;
+  tutorialHoleId = openHole.id;
+  tutorialStep = 1;
+}
+
+function drawTutorialOverlayV2(lvl) {
+  if (tutorialStep === 0) return;
+  
+  const s = tutorialScrewId ? screwsByIdV2[tutorialScrewId] : null;
+  const h = tutorialHoleId ? lvl.boardHoles.find(bh => bh.id === tutorialHoleId) : null;
+  if (!s || !h) return;
+  
+  const screwPosW = getScrewWorldPositionV2(s);
+  const holePosW = {x: h.x, y: h.y};
+  
+  const p1 = worldToScreen(screwPosW.x, screwPosW.y);
+  const p2 = worldToScreen(holePosW.x, holePosW.y);
+  
+  const t = performance.now() / 1000;
+  
+  ctx.save();
+  
+  if (tutorialStep === 1) {
+    const midX = (p1.x + p2.x) / 2;
+    const midY = (p1.y + p2.y) / 2;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const len = Math.hypot(dx, dy);
+    const nx = -dy / len;
+    const ny = dx / len;
+    const arcHeight = Math.max(80, len * 0.3);
+    const cp = { x: midX + nx * arcHeight, y: midY + ny * arcHeight };
+    
+    // 1. Spinning Sunbeams behind the target screw
+    ctx.save();
+    ctx.translate(p1.x, p1.y);
+    ctx.rotate(t * 0.8);
+    for(let i=0; i<8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(90 * boardScale, 15 * boardScale);
+      ctx.lineTo(90 * boardScale, -15 * boardScale);
+      ctx.fillStyle = 'rgba(255, 255, 100, 0.2)';
+      ctx.fill();
+    }
+    ctx.restore();
+    
+    // 2. Pulsating spinning dashed ring in the target hole
+    ctx.save();
+    ctx.translate(p2.x, p2.y);
+    ctx.rotate(-t * 1.5);
+    ctx.beginPath();
+    ctx.arc(0, 0, 30 * boardScale, 0, Math.PI*2);
+    ctx.setLineDash([10, 10]);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 255, 200, 0.8)';
+    ctx.stroke();
+    ctx.restore();
+    
+    // Draw flowing path
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.quadraticCurveTo(cp.x, cp.y, p2.x, p2.y);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.lineWidth = 8;
+    ctx.setLineDash([20, 20]);
+    ctx.lineDashOffset = -t * 100;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.setLineDash([]); 
+    
+    // Wiggle the screw
+    const wiggle = Math.sin(t * 15) * 5;
+    ctx.beginPath();
+    ctx.arc(p1.x + wiggle, p1.y, 35 * boardScale, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(51, 255, 51, 0.6)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    
+    // Cycle every 2.5 seconds
+    const cycle = (t % 2.5) / 2.5;
+    let handX, handY, handScale = 1;
+    let showText = '';
+    let showGhost = false;
+    let ghostScale = 1;
+    let progress = 0;
+    
+    if (cycle < 0.2) {
+      handX = p1.x; handY = p1.y;
+      handScale = 1 - Math.sin((cycle/0.2)*Math.PI)*0.2;
+      showText = "Tap to unscrew";
+      showGhost = true;
+      ghostScale = 1 + Math.sin((cycle/0.2)*Math.PI)*0.3; // lift effect
+    } else if (cycle < 0.7) {
+      progress = (cycle - 0.2) / 0.5;
+      const inv = 1 - progress;
+      handX = inv*inv*p1.x + 2*inv*progress*cp.x + progress*progress*p2.x;
+      handY = inv*inv*p1.y + 2*inv*progress*cp.y + progress*progress*p2.y;
+      showGhost = true;
+      ghostScale = 1.3;
+    } else if (cycle < 0.9) {
+      handX = p2.x; handY = p2.y;
+      handScale = 1 - Math.sin(((cycle-0.7)/0.2)*Math.PI)*0.2;
+      showText = "Tap to place";
+      showGhost = true;
+      ghostScale = 1.3 - ((cycle - 0.7) / 0.2) * 0.3; // drop effect
+    } else {
+      handX = p2.x; handY = p2.y;
+      showGhost = false;
+    }
+    
+    if (cycle < 0.9) {
+      // 3. Draw Particle Trail behind ghost screw if traveling
+      if (showGhost && progress > 0) {
+        for(let i=1; i<=4; i++) {
+          let pr = progress - (i * 0.04);
+          if(pr > 0) {
+            let inv = 1 - pr;
+            let tx = inv*inv*p1.x + 2*inv*pr*cp.x + pr*pr*p2.x;
+            let ty = inv*inv*p1.y + 2*inv*pr*cp.y + pr*pr*p2.y;
+            ctx.beginPath();
+            ctx.arc(tx, ty, (15 - i*3) * boardScale, 0, Math.PI*2);
+            ctx.fillStyle = `rgba(51, 255, 51, ${0.6 - i*0.1})`;
+            ctx.fill();
+          }
+        }
+      }
+      
+      // Draw ghost screw
+      if (showGhost) {
+        ctx.globalAlpha = 0.8;
+        drawScrewVisual(handX, handY, t * 2, 10 * boardScale * ghostScale, true, 0);
+        ctx.globalAlpha = 1.0;
+      }
+      
+      // Draw hand
+      ctx.font = `${60 * handScale}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('👆', handX + 20, handY + 50);
+      
+      if (showText) {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(0,0,0,0.8)';
+        ctx.beginPath();
+        if(ctx.roundRect) ctx.roundRect(handX - 90, handY - 100, 180, 40, 20);
+        else ctx.rect(handX - 90, handY - 100, 180, 40);
+        ctx.fill();
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 20px "Fredoka One", sans-serif';
+        ctx.fillText(showText, handX, handY - 80);
+      }
+    }
+    
+  } else if (tutorialStep === 2) {
+    const pulse = 1 + Math.sin(t * 8) * 0.1;
+    const bounceY = Math.sin(t * 10) * 10;
+    
+    // Pulsating spinning dashed ring in the target hole (Step 2)
+    const holePulse = 1 + Math.sin(t * 6) * 0.15;
+    ctx.save();
+    ctx.translate(p2.x, p2.y);
+    ctx.rotate(-t * 1.5);
+    ctx.beginPath();
+    ctx.arc(0, 0, 30 * boardScale, 0, Math.PI*2);
+    ctx.setLineDash([10, 10]);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 255, 200, 0.8)';
+    ctx.stroke();
+    ctx.restore();
+    
+    ctx.beginPath();
+    ctx.arc(p2.x, p2.y, 40 * pulse * boardScale, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(51, 255, 51, 0.6)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    
+    ctx.font = '60px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('👆', p2.x + 10, p2.y + 60 * boardScale + bounceY);
+    
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(0,0,0,0.8)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(p2.x - 90, p2.y - 100 * boardScale - bounceY - 20, 180, 40, 20);
+    else ctx.rect(p2.x - 90, p2.y - 100 * boardScale - bounceY - 20, 180, 40);
+    ctx.fill();
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 20px "Fredoka One", sans-serif';
+    ctx.fillText('Tap to place', p2.x, p2.y - 100 * boardScale - bounceY);
+  }
+  
   ctx.restore();
 }
 
@@ -3505,6 +3741,7 @@ function buildV2LevelFromFreeformPlans(name,plans,holeWorldIndex,rng){
 let level=null, planksById={}, screwsById={};
 let platesByIdV2={}, screwsByIdV2={}; // V2 plate/screw model id maps - populated in loadLevel when level.engine==='v2'
 let history=[], movesUsed=0, undosUsed=0;
+let tutorialStep=0, tutorialScrewId=null, tutorialHoleId=null;
 let gameState='menu'; // menu | playing | won
 let currentLevelIndex=0;
 let reduceMotion=false;
@@ -3523,7 +3760,7 @@ function getUndoChargesForLevel(idx){
 }
 function getLevelTimeLimit(levelData, idx){
   const screwCount = levelData && Array.isArray(levelData.screws) ? levelData.screws.length : 0;
-  return clamp(55 + screwCount * 4 + Math.min(20, Math.floor(idx / 12) * 2), 60, 120);
+  return clamp(55 + screwCount * 4 + Math.min(20, Math.floor(idx / 12) * 2), 60, 600);
 }
 function formatClock(seconds){
   const total=Math.max(0, Math.ceil(seconds));
@@ -3614,6 +3851,7 @@ function loadLevel(idx){
   $('modal-confirm').hidden=true;
   liftedScrew=null;
   liftedScrewV2=null;
+  tutorialStep=0; tutorialScrewId=null; tutorialHoleId=null;
   showScreen(null);
   document.getElementById('hud').hidden=false;
   document.getElementById('bottombar').hidden=false;
@@ -3624,6 +3862,7 @@ function loadLevel(idx){
     planksById={}; screwsById={}; // the old grid model's maps stay empty - nothing V2 should ever read them
     liftedScrew=null; liftedScrewV2=null;
     level.plates.forEach(p=>{ p.introScale=1; });
+    if(idx===0) findTutorialMoveV2();
     return;
   }
   planksById={}; level.planks.forEach(p=>planksById[p.id]=p);
@@ -3753,6 +3992,7 @@ function beginLift(s){
   // point must be that plank's live hole position, not its static grid cell
   const home = loc.type==='plank' ? getHoleWorldPosition(loc.plank, loc.index) : cellToXY(level.decoSlots[loc.index].row, level.decoSlots[loc.index].col);
   s._liftSrc=loc;
+  s._liftHome=home;
   history.push({screwId:s.id, srcType:loc.type, srcPlankId:loc.type==='plank'?loc.plank.id:null, srcIndex:loc.index});
   movesUsed++;
   startLevelTimer();
@@ -4179,9 +4419,9 @@ function getScrewWorldPosition(screw){
   // animation fields drawInFlightScrew renders from, so the collision/debug
   // view of a mid-flight screw always matches what's drawn
   const loc=screw._liftSrc;
-  const base = loc && loc.type==='plank' ? getHoleWorldPosition(loc.plank, loc.index)
+  const base = screw._liftHome || (loc && loc.type==='plank' ? getHoleWorldPosition(loc.plank, loc.index)
     : loc ? cellToXY(level.decoSlots[loc.index].row, level.decoSlots[loc.index].col)
-    : cellToXY(screw.row, screw.col);
+    : cellToXY(screw.row, screw.col));
   const waitElapsed = screw.state==='WAITING' ? (idleT-(screw._waitStart||idleT)) : 0;
   const hoverBob = screw.state==='WAITING' ? Math.sin(waitElapsed*3)*boardRect.cell*0.05*Math.min(1,waitElapsed/0.4) : 0;
   return { x: base.x+(screw.travelX||0), y: base.y+(screw.animY||0)+(screw.travelY||0)+hoverBob };
@@ -4571,25 +4811,30 @@ function updatePlankPhysics(dt){
         p.releaseOffsetPx={x:0,y:0}; p.releaseWobble=0;
         p.phys.x=0; p.phys.y=0; p.phys.vx=0; p.phys.vy=0;
       }
-      if(supports.length>=1){
-        // RIGID - as long as ANY of this plank's own screws is still
-        // literally driven through its hole and into the board, that point
-        // is a genuine mechanical constraint, not a mere obstacle: a real
-        // screw through both plate and board does not let the plate drift
-        // or swing away from it. There is no partial "hinge/sag around the
-        // last remaining screw" state anymore - a screw is either fully
-        // constraining (still LOCKED, however many of them there are) or
-        // it's gone. This is deliberate: the plate should never move at all
-        // while it still owns a real support, and should ONLY start moving
-        // - as a true free body - the instant its OWN screw count hits
-        // zero. (See the `else` branch below and stepFreeBody for what
-        // happens then; other planks' still-locked screws remain real
-        // collision obstacles for a plank that HAS gone free, same as
-        // always - only this plank's OWN remaining screw stops being a
-        // pivot candidate.)
+      if(supports.length>1){
         p.phys.mode='STATIC';
         p._debugPredicted=null; p._debugContact=null; // rigid - nothing predicted/contacted to show
         p.phys.angularVelocity += -p.phys.angle*STATIC_RELAX_SPRING*dt;
+        p.phys.angularVelocity *= Math.exp(-HINGE_DAMPING*dt);
+        p.phys.angle += p.phys.angularVelocity*dt;
+        p.sagAngle=p.phys.angle; p.sagPivotX=p.phys.pivotX; p.sagPivotY=p.phys.pivotY;
+      } else if (supports.length===1) {
+        p.phys.mode='STATIC';
+        p._debugPredicted=null; p._debugContact=null;
+        const pivotCell = p.cells[supports[0]];
+        const pivot = cellToXY(pivotCell.row, pivotCell.col);
+        const com = plankCenterOfMass(p); // this is unrotated COM
+        let targetAngle = Math.PI/2 - Math.atan2(com.y - pivot.y, com.x - pivot.x);
+        
+        while(targetAngle - p.phys.angle > Math.PI) targetAngle -= Math.PI*2;
+        while(targetAngle - p.phys.angle < -Math.PI) targetAngle += Math.PI*2;
+        
+        if (Math.abs(targetAngle - p.phys.angle) > Math.PI - 0.05) {
+           targetAngle += (p.wobbleSeed > 5 ? 0.05 : -0.05);
+        }
+        
+        p.phys.pivotX = pivot.x; p.phys.pivotY = pivot.y;
+        p.phys.angularVelocity += (targetAngle - p.phys.angle) * 80 * dt;
         p.phys.angularVelocity *= Math.exp(-HINGE_DAMPING*dt);
         p.phys.angle += p.phys.angularVelocity*dt;
         p.sagAngle=p.phys.angle; p.sagPivotX=p.phys.pivotX; p.sagPivotY=p.phys.pivotY;
@@ -4876,18 +5121,44 @@ canvas.addEventListener('pointerdown', (e)=>{
   if(plank) deniedFeedbackPlank(plank); // tapped something, just not a live target
 });
 /* ------------------------------------------------------------ save/progress ----- */
-const SAVE_KEY='pinplank_save_v1';
+const SAVE_KEY='pinplank_save_v2';
+const SAVE_SALT='jigar_secret_salt_999';
+
+function generateChecksum(str) {
+  let hash = 0;
+  const s = str + SAVE_SALT;
+  for (let i = 0; i < s.length; i++) {
+    hash = Math.imul(31, hash) + s.charCodeAt(i) | 0;
+  }
+  return hash.toString(16);
+}
 
 function loadSave(){
   try {
     const saved = localStorage.getItem(SAVE_KEY);
-    if (saved) return JSON.parse(saved);
+    if (saved) {
+      const decoded = atob(saved);
+      const parts = decoded.split('|');
+      if (parts.length >= 2) {
+        const hash = parts.shift();
+        const json = parts.join('|');
+        if (generateChecksum(json) === hash) {
+          return JSON.parse(json);
+        } else {
+          console.warn("Save file tampered with!");
+        }
+      }
+    }
   } catch(e) {}
   return {unlocked:1, stars:{}, settings:{sound:true, motion:false}};
 }
+
 function writeSave(s){
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    const json = JSON.stringify(s);
+    const hash = generateChecksum(json);
+    const payload = btoa(hash + '|' + json);
+    localStorage.setItem(SAVE_KEY, payload);
   } catch(e) {}
 }
 let save=loadSave();
@@ -4907,9 +5178,11 @@ function showScreen(name){
     $('screen-menu').hidden = !name;
     $('screen-levels').hidden = true;
     $('screen-settings').hidden = true;
+    $('screen-howtoplay').hidden = true;
   } else {
     $('screen-levels').hidden = (name!=='levels');
     $('screen-settings').hidden = (name!=='settings');
+    $('screen-howtoplay').hidden = (name!=='howtoplay');
   }
 }
 let toastTimer=null;
@@ -4919,8 +5192,6 @@ function toast(msg){
 }
 function updateHUD(){
   $('hud-lvl-num').textContent=currentLevelIndex+1;
-  $('btn-undo').classList.toggle('disabled', history.length===0 || charges.undo<=0);
-  $('badge-undo').textContent=charges.undo;
   refreshTimerHUD();
 }
 function backToMenu(){
@@ -4934,7 +5205,9 @@ function backToMenu(){
 }
 function buildLevelGrid(){
   const grid=$('level-grid'); grid.innerHTML='';
-  for(let i=0;i<TOTAL_LEVELS;i++){
+  const renderCount = Math.min(TOTAL_LEVELS, Math.max(15, save.unlocked + 14));
+  
+  for(let i=0;i<renderCount;i++){
     const locked=i>=save.unlocked;
     const btn=document.createElement('button');
     btn.className='level-tile'+(locked?' locked':'');
@@ -4945,6 +5218,16 @@ function buildLevelGrid(){
     });
     grid.appendChild(btn);
   }
+  
+  const soon = document.createElement('div');
+  soon.style.gridColumn = '1 / -1';
+  soon.style.textAlign = 'center';
+  soon.style.padding = '30px 0 10px';
+  soon.style.color = 'var(--text-faint)';
+  soon.style.fontStyle = 'italic';
+  soon.style.fontSize = '0.9rem';
+  soon.innerHTML = 'More levels coming soon!';
+  grid.appendChild(soon);
 }
 function showWinModal(){
   const stars = calculateWinStars();
@@ -4974,8 +5257,9 @@ $('btn-levelselect').addEventListener('click', ()=>{ buildLevelGrid(); showScree
 $('btn-levels-back').addEventListener('click', ()=> showScreen(gameState==='menu' ? 'menu' : ''));
 $('btn-settings').addEventListener('click', ()=> showScreen('settings'));
 $('btn-settings-back').addEventListener('click', ()=> showScreen(gameState==='menu' ? 'menu' : ''));
+$('btn-howtoplay').addEventListener('click', ()=> showScreen('howtoplay'));
+$('btn-howtoplay-back').addEventListener('click', ()=> showScreen(gameState==='menu' ? 'menu' : ''));
 $('btn-levels').addEventListener('click', ()=>{ buildLevelGrid(); showScreen('levels'); });
-$('btn-undo').addEventListener('click', undo);
 $('btn-menu').addEventListener('click', ()=> confirmQuit('Quit to Menu?', backToMenu));
 
 let pendingConfirmAction = null;
