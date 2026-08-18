@@ -2664,8 +2664,17 @@ function drawPlateV2(p){
     if(!occId) continue;
     const s=screwsByIdV2[occId];
     if(!s) continue;
+    
+    if(s.state==='LIFTING'||s.state==='WAITING'||s.state==='TRAVELING') continue;
+    
+    // Only draw the screw on its topmost visible host plate to prevent duplicate z-rendering
+    const isCoveredByHigherPlate = level.plates.some(other => {
+      if(other.state==='GONE' || other.layer <= p.layer || other.id === p.id) return false;
+      return other.holes.some(otherHole => otherHole.occupant === s.id);
+    });
+    if(isCoveredByHigherPlate) continue;
+    
     drawScrewVisual(h.x,h.y,s.rot||0,10*(s.pressScale||1),true,(s.rot||0)*37);
-    // else LIFTING/WAITING/TRAVELING — the in-flight pass draws it instead
   }
   ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.lineWidth=1.4/boardScale;
   if(p.shape==='tri') roundedPolygonPath(ctx,poly,16,radius);
