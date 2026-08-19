@@ -1006,7 +1006,7 @@ function drawBoardBase(){
   ctx.save();
   roundRectPath(ctx,fx,fy,fw,fh,radius);
   ctx.fillStyle='#190402';
-  ctx.shadowColor='rgba(0,0,0,.4)'; ctx.shadowBlur=26; ctx.shadowOffsetY=12;
+  ctx.shadowColor='rgba(0,0,0,.4)'; ctx.shadowBlur=0; ctx.shadowOffsetY=12;
   ctx.fill();
   ctx.shadowColor='transparent';
   ctx.clip();
@@ -1373,7 +1373,7 @@ function drawBarPlank(p){
   // a moderate rounded end - not a full stadium/capsule shape
   const r=thick*0.3;
   ctx.shadowColor='rgba(0,0,0,.5)';
-  ctx.shadowBlur=8+p.layer*2;
+  ctx.shadowBlur=0;
   ctx.shadowOffsetY=4+p.layer*0.8;
   roundRectPath(ctx,-len/2,-thick/2,len,thick,r);
   ctx.fillStyle=p.color; ctx.fill();
@@ -1480,7 +1480,7 @@ function drawTriPlank(p){
   ctx.rotate(((p.state==='RELEASING'||p._physFree)?p.releaseWobble:0)+(p.jiggle||0));
   ctx.scale(introScale*squash.x, introScale*squash.y*idleBreath);
   const pad=boardRect.cell*0.26, radius=boardRect.cell*0.22;
-  ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=8+p.layer*2; ctx.shadowOffsetY=4+p.layer*0.8;
+  ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=0; ctx.shadowOffsetY=4+p.layer*0.8;
   roundedPolygonPath(ctx,local,pad,radius);
   ctx.fillStyle=p.color; ctx.fill();
   ctx.shadowColor='transparent';
@@ -2837,7 +2837,7 @@ function drawWorldBoardBase(){
   ctx.save();
   roundRectPath(ctx,fx,fy,fw,fh,radius);
   ctx.fillStyle='#190402';
-  ctx.shadowColor='rgba(0,0,0,.4)'; ctx.shadowBlur=26; ctx.shadowOffsetY=12;
+  ctx.shadowColor='rgba(0,0,0,.4)'; ctx.shadowBlur=0; ctx.shadowOffsetY=12;
   ctx.fill();
   ctx.shadowColor='transparent';
   ctx.clip();
@@ -2908,7 +2908,7 @@ function drawPlateV2(p){
   // shifted a few px) read as a second plate sitting underneath, especially
   // right at real crossings where two plates already legitimately overlap -
   // confusing rather than helpful. Back to a plain single-layer fill, like before.
-  ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=(8+p.layer*2)/boardScale; ctx.shadowOffsetY=(4+p.layer*0.8)/boardScale;
+  ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=0; ctx.shadowOffsetY=(4+p.layer*0.8)/boardScale;
   if(p.shape==='tri') roundedPolygonPath(ctx,poly,16,radius);
   else roundRectPath(ctx,-p.width/2,-p.height/2,p.width,p.height,radius);
   ctx.fillStyle=p.color; ctx.fill();
