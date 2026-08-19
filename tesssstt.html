@@ -2596,6 +2596,13 @@ function findPlateAtPointV2(worldPt){
 }
 function deniedFeedbackPlateV2(plate){
   sndDenied();
+  toast("Can't place it there! Must go into an empty board hole.");
+  killAnimatorsByTag('denied_'+plate.id);
+  addAnimator(0.3, Ease.outElastic,
+    t => { plate.jiggle = Math.sin(t*Math.PI*6)*0.05*(1-t); },
+    () => { plate.jiggle = 0; },
+    'denied_'+plate.id
+  );
 }
 // beginLiftV2/placeScrewInHoleV2 mirror the grid model's beginLift/placeScrewInHole
 // beat-for-beat (press -> unscrew -> spin -> rise -> pop -> wait -> travel -> land),
@@ -3989,6 +3996,12 @@ function pressPulse(s){
 // itself (not a screw shake, since the screw may not even be the real target)
 function deniedFeedbackPlank(plank){
   sndDenied();
+  killAnimatorsByTag('denied_'+plank.id);
+  addAnimator(0.3, Ease.outElastic,
+    t => { plank.jiggle = Math.sin(t*Math.PI*6)*0.05*(1-t); },
+    () => { plank.jiggle = 0; },
+    'denied_'+plank.id
+  );
 }
 // MANUAL flow (player taps a bolt): lift it off, then just wait - the
 // player has to tap an open hole themselves (see placeScrewInHole) to send
@@ -5073,6 +5086,16 @@ canvas.addEventListener('pointerdown', (e)=>{
         }
       }
       sndDenied();
+      toast("Can't place it there! Must go into an empty board hole.");
+      const tappedPlate = findPlateAtPointV2(worldPt);
+      if(tappedPlate) {
+          killAnimatorsByTag('denied_'+tappedPlate.id);
+          addAnimator(0.3, Ease.outElastic,
+            t => { tappedPlate.jiggle = Math.sin(t*Math.PI*6)*0.05*(1-t); },
+            () => { tappedPlate.jiggle = 0; },
+            'denied_'+tappedPlate.id
+          );
+      }
       return;
     }
     const hitScrew=pickScrewV2(worldPt);
@@ -5111,6 +5134,9 @@ canvas.addEventListener('pointerdown', (e)=>{
     }
     
     sndDenied();
+    toast("Can't place it there! Must go into an empty board hole.");
+    const hitPlank = findPlankAtPoint(pt);
+    if(hitPlank) deniedFeedbackPlank(hitPlank);
     return;
   }
   const hitScrew=pickScrew(pt); // always the topmost/tappable one at the nearest cell
