@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>PIN DROP - Wood Screw Pin Puzzle</title>
+    <meta
+      name="description"
+      content="A layered wood-plank screw pin puzzle. Unpin the topmost screw, watch planks slide free, clear the board."
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="board"></canvas>
+
+      <div id="hud" hidden>
+        <button class="socket" id="btn-levels" aria-label="Levels">
+          <span class="lvl-num" id="hud-lvl-num">1</span>
+        </button>
+        <div
+          class="socket timer-socket ready"
+          id="hud-timer"
+          aria-label="Level timer starts after your first move"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="13" r="7.5" />
+            <path d="M12 9v4l2.8 1.6" />
+            <path d="M9.5 3.8h5" />
+          </svg>
+          <span class="timer-value" id="hud-timer-text">READY</span>
+        </div>
+      </div>
+
+      <div id="bottombar" hidden>
+        <button class="pillbtn" id="btn-restart">&#8634; Restart</button>
+        <button class="pillbtn" id="btn-sound">
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            id="sound-icon"
+            style="vertical-align: -2px"
+          >
+            <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          </svg>
+          Sound
+        </button>
+        <button class="pillbtn" id="btn-menu">&#9776; Menu</button>
+      </div>
+
+      <div id="toast"></div>
+
+      <!-- ================= MAIN MENU ================= -->
+      <div class="screen" id="screen-menu">
+        <div class="menu-wrap">
+          <div class="brand">
+            <div class="brand-title">PIN <span>DROP</span></div>
+            <div class="brand-tag">pull the pins &#183; drop the planks</div>
+          </div>
+          <div class="menu-actions">
+            <button class="btn btn-primary" id="btn-play">
+              &#9654; Play - Level <span id="continue-lvl">1</span>
+            </button>
+            <div class="menu-row">
+              <button class="btn" id="btn-levelselect">Levels</button>
+              <button class="btn" id="btn-settings">Settings</button>
+            </div>
+            <div class="menu-row">
+              <button class="btn btn-ghost" id="btn-howtoplay">
+                How to Play
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= LEVEL SELECT ================= -->
+      <div class="screen" id="screen-levels" hidden>
+        <div class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">Levels</div>
+            <button class="icon-btn" id="btn-levels-back" aria-label="Close">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div class="level-grid" id="level-grid"></div>
+        </div>
+      </div>
+
+      <!-- ================= SETTINGS ================= -->
+      <div class="screen" id="screen-settings" hidden>
+        <div class="panel-card" style="width: min(380px, 100%)">
+          <div class="panel-head">
+            <div class="panel-title">Settings</div>
+            <button class="icon-btn" id="btn-settings-back" aria-label="Close">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div class="setting-row">
+            <label>Sound</label>
+            <div class="switch on" id="sw-sound"></div>
+          </div>
+          <div class="setting-row">
+            <label>Reduce Motion</label>
+            <div class="switch" id="sw-motion"></div>
+          </div>
+          <button
+            class="btn btn-ghost"
+            id="btn-reset-progress"
+            style="margin-top: 8px"
+          >
+            Reset Progress
+          </button>
+        </div>
+      </div>
+
+      <!-- ================= HOW TO PLAY ================= -->
+      <div class="screen" id="screen-howtoplay" hidden>
+        <div class="panel-card" style="width: min(450px, 100%)">
+          <div class="panel-head">
+            <div class="panel-title">How to Play</div>
+            <button class="icon-btn" id="btn-howtoplay-back" aria-label="Close">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div
+            style="
+              color: var(--text-soft);
+              font-size: 1rem;
+              line-height: 1.5;
+              text-align: left;
+              padding: 0 10px;
+            "
+          >
+            <p style="margin-bottom: 12px">
+              <b>Goal:</b> Clear all wooden planks from the board before the
+              timer runs out!
+            </p>
+            <p style="margin-bottom: 12px">
+              <b>1. Tap a Screw:</b> Tap any lit-up screw to remove it. (Dark
+              screws are blocked by planks above them).
+            </p>
+            <p style="margin-bottom: 12px">
+              <b>2. Find a Hole:</b> Tap an empty hole on the board to place the
+              screw.
+            </p>
+            <p style="margin-bottom: 12px">
+              <b>3. Free the Planks:</b> When a plank has no more screws holding
+              it, it falls off!
+            </p>
+            <p style="color: var(--text-faint)">
+              <b>Pro Tip:</b> If you run out of empty holes to put your screws,
+              you will get stuck! Think ahead.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= WIN MODAL ================= -->
+      <div class="modal-backdrop" id="modal-win" hidden>
+        <div class="modal">
+          <div class="modal-title">Board Cleared!</div>
+          <div class="win-stars" id="win-stars"></div>
+          <div class="win-stat" id="win-time-stat">Active time: --:--</div>
+          <div class="modal-actions">
+            <button class="btn" id="btn-win-menu">Menu</button>
+            <button class="btn btn-primary" id="btn-win-next">
+              Next &#9654;
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= LOSE MODAL ================= -->
+      <div class="modal-backdrop" id="modal-lose" hidden style="z-index: 105">
+        <div class="modal">
+          <div class="modal-title">Time's Up</div>
+          <div class="win-stat">The board ran out of time.</div>
+          <div class="modal-actions">
+            <button class="btn btn-primary" id="btn-lose-retry">
+              Try Again
+            </button>
+            <button class="btn btn-ghost" id="btn-lose-menu">Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= CONFIRM MODAL ================= -->
+      <div
+        class="modal-backdrop"
+        id="modal-confirm"
+        hidden
+        style="z-index: 110"
+      >
+        <div class="modal" style="text-align: center">
+          <div
+            class="modal-title"
+            id="confirm-title"
+            style="margin-bottom: 8px"
+          >
+            Are you sure?
+          </div>
+          <div
+            class="modal-body"
+            style="margin-bottom: 20px; color: var(--text-soft)"
+          >
+            You will lose your progress on this level.
+          </div>
+          <div style="display: flex; gap: 12px; width: 100%">
+            <button class="btn btn-ghost" id="btn-confirm-no" style="flex: 1">
+              Cancel
+            </button>
+            <button
+              class="btn btn-primary"
+              id="btn-confirm-yes"
+              style="flex: 1"
+            >
+              Confirm
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
