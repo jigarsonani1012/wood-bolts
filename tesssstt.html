@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>PIN &amp; PLANK - Wood Screw Pin Puzzle</title>
+<title>PIN DROP - Wood Screw Pin Puzzle</title>
 <meta name="description" content="A layered wood-plank screw pin puzzle. Unpin the topmost screw, watch planks slide free, clear the board.">
 <style>
 :root{
@@ -228,8 +228,8 @@ button{font-family:inherit;}
   <div class="screen" id="screen-menu">
     <div class="menu-wrap">
       <div class="brand">
-        <div class="brand-title">PIN &amp; <span>PLANK</span></div>
-        <div class="brand-tag">unpin the topmost screw &#183; clear the board</div>
+        <div class="brand-title">PIN <span>DROP</span></div>
+        <div class="brand-tag">pull the pins &#183; drop the planks</div>
       </div>
       <div class="menu-actions">
         <button class="btn btn-primary" id="btn-play">&#9654; Play - Level <span id="continue-lvl">1</span></button>
@@ -796,22 +796,64 @@ const TOTAL_LEVELS=10000;
 // board. Difficulty ramps noticeably harder the further in you go, not just
 // a flat linear crawl.
 function difficultyForLevelV2(idx){
-  const cols=Math.min(5+Math.floor(idx/20), 8);
-  const rows=Math.min(12+Math.floor(idx/10), 24);
-  const capacity=Math.floor((cols*rows)/2.3); // roughly how many 2-3-hole plates the lattice can actually hold
-  const plateCount=Math.min(12+Math.floor(idx/3), capacity, 60);
-  return {cols,rows,plateCount};
+  const levelNum = idx + 1;
+  const config = {
+    levelNum,
+    dependencyDepth: 1,
+    targetSharedScrews: 0,
+    plateCount: 4,
+    safeMoves: 3,
+    baitMoves: 0,
+    holePressure: 'low',
+    cols: 3,
+    rows: 8
+  };
+  
+  if (levelNum === 2) {
+    config.dependencyDepth = 3;
+    config.targetSharedScrews = 2;
+    config.plateCount = 8;
+    config.safeMoves = 1;
+    config.baitMoves = 2;
+    config.holePressure = 'high';
+    config.cols = 5;
+    config.rows = 12;
+  } else if (levelNum === 3) {
+    config.dependencyDepth = 4;
+    config.targetSharedScrews = 3;
+    config.plateCount = 12;
+    config.safeMoves = 1;
+    config.baitMoves = 2;
+    config.holePressure = 'high';
+    config.cols = 5;
+    config.rows = 14;
+  } else if (levelNum === 4) {
+    config.dependencyDepth = 5;
+    config.targetSharedScrews = 4;
+    config.plateCount = 18;
+    config.safeMoves = 1;
+    config.baitMoves = 2;
+    config.holePressure = 'high';
+    config.cols = 6;
+    config.rows = 16;
+  } else if (levelNum >= 5) {
+    config.dependencyDepth = Math.min(8, 5 + Math.floor((levelNum-5)/3));
+    config.targetSharedScrews = Math.min(8, 4 + Math.floor((levelNum-5)/2));
+    config.plateCount = Math.min(60, 18 + Math.floor((levelNum-5)*2.5));
+    config.safeMoves = 1;
+    config.baitMoves = Math.min(4, 2 + Math.floor((levelNum-5)/4));
+    config.holePressure = 'high';
+    config.cols = Math.min(8, 6 + Math.floor(levelNum/10));
+    config.rows = Math.min(24, 16 + Math.floor(levelNum/5));
+  }
+  return config;
 }
 function getLevel(idx){
   if(idx<V2_LEVELS.length) return V2_LEVELS[idx]();
-  // grid-based, like the reference games - matches generateV2Level's own
-  // lattice model, just with the lattice SIZE scaling per level instead of a
-  // permanently fixed 3x8. (generateV2LevelFreeform, the earlier no-lattice
-  // generator, stays in the file fully intact, just unreached - same
-  // "don't delete, stop using" pattern as the grid model itself.)
-  const {cols,rows,plateCount}=difficultyForLevelV2(idx);
-  LATTICE_COLS=cols; LATTICE_ROWS=rows;
-  return generateV2Level(4000+idx, plateCount);
+  const config = difficultyForLevelV2(idx);
+  LATTICE_COLS = config.cols;
+  LATTICE_ROWS = config.rows;
+  return generateV2Level(4000+idx, config);
 }
 
 /* ------------------------------------------------------------ canvas + layout --- */
@@ -3304,78 +3346,7 @@ function buildV2Level1(){
   ];
   return finishV2Level('Test Level 1',[pA,pB],screws,boardHoles);
 }
-
-// Level 2 - three plates: the same L-crossing as level 1, plus an independent
-// (non-crossing) third bar lower on the board - exercises a plain 3->2->1->0
-// plate with no shared screws at all, alongside a crossing pair.
-function buildV2Level2(){
-  const pA=createPlate('pA',{shape:'bar', color:'#e08a2e', x:150,y:170, width:220,height:40, rotation:0, layer:0,
-    holes:[{id:'hA1',x:-100,y:0},{id:'hA2',x:0,y:0},{id:'hA3',x:100,y:0}]});
-  const pB=createPlate('pB',{shape:'bar', color:'#3f7d8c', x:250,y:260, width:40,height:220, rotation:0, layer:1,
-    holes:[{id:'hB1',x:0,y:-90},{id:'hB2',x:0,y:90}]});
-  const pC=createPlate('pC',{shape:'bar', color:'#5c8a3a', x:150,y:480, width:180,height:40, rotation:0, layer:0,
-    holes:[{id:'hC1',x:-80,y:0},{id:'hC2',x:0,y:0},{id:'hC3',x:80,y:0}]});
-  const screws=[
-    mkScrewV2('s1',[{plateId:'pA',holeId:'hA1'}], 0.05),
-    mkScrewV2('s2',[{plateId:'pA',holeId:'hA2'}], -0.12),
-    mkScrewV2('s3',[{plateId:'pA',holeId:'hA3'},{plateId:'pB',holeId:'hB1'}], 0.2),
-    mkScrewV2('s4',[{plateId:'pB',holeId:'hB2'}], -0.08),
-    mkScrewV2('s5',[{plateId:'pC',holeId:'hC1'}], 0.1),
-    mkScrewV2('s6',[{plateId:'pC',holeId:'hC2'}], -0.15),
-    mkScrewV2('s7',[{plateId:'pC',holeId:'hC3'}], 0.07),
-  ];
-  const boardHoles=[
-    {id:'bh1',x:60,y:80,occupant:null}, {id:'bh2',x:150,y:80,occupant:null}, {id:'bh3',x:260,y:80,occupant:null},
-    {id:'bh4',x:60,y:340,occupant:null}, {id:'bh5',x:260,y:400,occupant:null},
-    {id:'bh6',x:60,y:560,occupant:null}, {id:'bh7',x:260,y:560,occupant:null},
-  ];
-  return finishV2Level('Test Level 2',[pA,pB,pC],screws,boardHoles);
-}
-
-// Level 3 - a simple crossing pair, keeping the tutorial set to bar plates
-// only while still showing a shared screw.
-function buildV2Level3(){
-  const pT=createPlate('pT',{shape:'bar', color:'#a8382e', x:160,y:200, width:160,height:40, rotation:0, layer:0,
-    holes:[{id:'hT1',x:-60,y:0},{id:'hT2',x:0,y:0},{id:'hT3',x:60,y:0}]});
-  const pD=createPlate('pD',{shape:'bar', color:'#d9a53c', x:160,y:250, width:200,height:40, rotation:0, layer:1,
-    holes:[{id:'hD1',x:-90,y:0},{id:'hD2',x:0,y:0},{id:'hD3',x:90,y:0}]});
-  const screws=[
-    mkScrewV2('s1',[{plateId:'pT',holeId:'hT1'}], 0.05),
-    mkScrewV2('s2',[{plateId:'pT',holeId:'hT2'}], -0.1),
-    mkScrewV2('s3',[{plateId:'pT',holeId:'hT3'},{plateId:'pD',holeId:'hD2'}], 0.15),
-    mkScrewV2('s4',[{plateId:'pD',holeId:'hD1'}], -0.05),
-    mkScrewV2('s5',[{plateId:'pD',holeId:'hD3'}], 0.12),
-  ];
-  const boardHoles=[
-    {id:'bh1',x:60,y:400,occupant:null}, {id:'bh2',x:150,y:420,occupant:null}, {id:'bh3',x:260,y:400,occupant:null},
-    {id:'bh4',x:60,y:520,occupant:null}, {id:'bh5',x:150,y:540,occupant:null}, {id:'bh6',x:260,y:520,occupant:null},
-  ];
-  return finishV2Level('Test Level 3',[pT,pD],screws,boardHoles);
-}
-
-// Level 4 - a three-plate CHAIN (A-B shared, B-C shared): pulling the two shared
-// screws in sequence lets a support-count change cascade across three plates,
-// exercising multi-plate structural dependency, not just one crossing pair.
-function buildV2Level4(){
-  const pA=createPlate('pA',{shape:'bar', color:'#e08a2e', x:100,y:180, width:160,height:36, rotation:0, layer:0,
-    holes:[{id:'hA1',x:-70,y:0},{id:'hA2',x:70,y:0}]});
-  const pB=createPlate('pB',{shape:'bar', color:'#3f7d8c', x:170,y:250, width:36,height:160, rotation:0, layer:1,
-    holes:[{id:'hB1',x:0,y:-70},{id:'hB2',x:0,y:70}]});
-  const pC=createPlate('pC',{shape:'bar', color:'#5c8a3a', x:240,y:320, width:160,height:36, rotation:0, layer:0,
-    holes:[{id:'hC1',x:-70,y:0},{id:'hC2',x:70,y:0}]});
-  const screws=[
-    mkScrewV2('s1',[{plateId:'pA',holeId:'hA1'}], 0.05),
-    mkScrewV2('sAB',[{plateId:'pA',holeId:'hA2'},{plateId:'pB',holeId:'hB1'}], -0.1),
-    mkScrewV2('sBC',[{plateId:'pB',holeId:'hB2'},{plateId:'pC',holeId:'hC1'}], 0.15),
-    mkScrewV2('s2',[{plateId:'pC',holeId:'hC2'}], -0.05),
-  ];
-  const boardHoles=[
-    {id:'bh1',x:60,y:80,occupant:null}, {id:'bh2',x:150,y:80,occupant:null}, {id:'bh3',x:260,y:80,occupant:null},
-    {id:'bh4',x:60,y:520,occupant:null}, {id:'bh5',x:150,y:520,occupant:null}, {id:'bh6',x:260,y:520,occupant:null},
-  ];
-  return finishV2Level('Test Level 4',[pA,pB,pC],screws,boardHoles);
-}
-const V2_LEVELS=[buildV2Level1,buildV2Level2,buildV2Level3,buildV2Level4];
+const V2_LEVELS=[buildV2Level1];
 
 // ---- procedural generation (pass 10) - shape-based, world-coordinate ------------
 // A "lattice" is just an invisible grid of anchor POINTS in WORLD space - not a
@@ -3411,12 +3382,13 @@ function specCellsV2(spec){
 function boardHoleBudgetV2(plateCount, screwCount, sharedCount, extraBias){
   extraBias = extraBias || 0;
   const structuralCount = Math.max(0, screwCount - sharedCount);
+  // Significantly tighter budget for higher difficulty
   const budget = 1
-    + Math.floor(structuralCount / 5)
-    + Math.floor(sharedCount / 2)
-    + Math.floor(plateCount / 5)
+    + Math.floor(structuralCount / 7)
+    + Math.floor(sharedCount / 3)
+    + Math.floor(plateCount / 8)
     + extraBias;
-  return clamp(budget, 1, 6);
+  return clamp(budget, 1, 4);
 }
 function nearestPointDistanceV2(pos, anchors){
   if(!anchors || !anchors.length) return 0;
@@ -3501,60 +3473,80 @@ function buildV2LevelFromSpecs(name,specs){
 // plate.holes.length / screw.plates / boardHoles.length instead of
 // screwIds.length / cellOwners / decoSlots.length. Same guarantee: a discovered
 // order IS a genuinely verified solution; a failure just means try another seed.
-function isV2LevelSolvableCapacity(lvl){
+function estimateV2SolutionTime(lvl) {
   const plates=lvl.plates, nPlates=plates.length;
   const st=plates.map(p=>({lockedRemaining:p.holes.length, emptyOwn:0, released:false}));
   let deco=lvl.boardHoles.length;
   const idxOf={}; plates.forEach((p,i)=>idxOf[p.id]=i);
   const screws=lvl.screws.map(s=>({removed:false, ownerIdxs:s.plates.map(id=>idxOf[id])}));
+  
+  let timeElapsed = 0;
   let removedCount=0, guard=0, progressed=true;
+  
+  // Timing constants (heuristic)
+  const SCREW_TIME = 350; // ms
+  const FALL_TIME = 450; // ms
+  const MOVE_DELAY = 250; // ms reaction time
+  
   while(progressed && removedCount<screws.length && guard<20000){
     guard++; progressed=false;
+    
+    // Find all screws that could theoretically be removed
     const candidates=[];
-    for(let i=0;i<screws.length;i++) if(!screws[i].removed) candidates.push(i);
+    for(let i=0;i<screws.length;i++) {
+      if(!screws[i].removed) candidates.push(i);
+    }
+    
+    // Prioritize screws that free plates soonest
     candidates.sort((a,b)=> st[screws[b].ownerIdxs[0]].lockedRemaining - st[screws[a].ownerIdxs[0]].lockedRemaining);
+    
     for(const idx of candidates){
       const totalEmpty=st.reduce((sum,pl)=>sum+(pl.released?0:pl.emptyOwn),0)+deco;
       if(totalEmpty<=0) continue;
+      
       const owners=screws[idx].ownerIdxs;
       let destPi=-1, destLocked=-1;
       for(let pi=0;pi<nPlates;pi++){
         if(st[pi].released) continue;
         if(st[pi].emptyOwn>0 && st[pi].lockedRemaining>destLocked){ destLocked=st[pi].lockedRemaining; destPi=pi; }
       }
+      
       if(destPi>=0) st[destPi].emptyOwn--; else deco--;
       screws[idx].removed=true; removedCount++;
       st[owners[0]].emptyOwn++;
-      owners.forEach(pi=>{ st[pi].lockedRemaining--; if(st[pi].lockedRemaining===0) st[pi].released=true; });
+      
+      timeElapsed += SCREW_TIME + MOVE_DELAY;
+      let fell = false;
+      owners.forEach(pi=>{ 
+        st[pi].lockedRemaining--; 
+        if(st[pi].lockedRemaining===0) { st[pi].released=true; fell = true; }
+      });
+      if (fell) timeElapsed += FALL_TIME;
+      
       progressed=true;
+      break; // Re-evaluate after each move to simulate step-by-step
     }
   }
-  return removedCount===screws.length;
+  return removedCount===screws.length ? timeElapsed : -1;
 }
-// the generator itself - same shape of algorithm as the grid model's
-// generateLevel (random placement + reject-too-much-overlap + anti-same-color-
-// crossing + minimum-crossings retry + solvability retry), just emitting lattice
-// SPECS that buildV2LevelFromSpecs turns into real plate/screw geometry, and with
-// an occasional triangle thrown in for shape variety (per the SHAPES list request).
-function generateV2Level(seed,plateCount){
-  // FIX (was recursive): a rejected attempt (unsolvable board, or not enough
-  // crossings) used to call generateV2Level(seed', plateCount) again - a real
-  // extra stack frame per retry. On the larger/sparser boards later levels use,
-  // hitting the crossing quota can take dozens of unlucky attempts in a row,
-  // which could blow the call stack and THROW. loadLevel() has no try/catch
-  // around getLevel(), so that throw aborted level loading mid-way - the old
-  // `level` object was never replaced, the HUD/bottombar stayed hidden (already
-  // hidden for the win modal), and the player was stuck staring at the PREVIOUS
-  // level with no way to advance. This is almost certainly the "next level
-  // never shows up, board is from the past level" bug. A bounded while-loop
-  // retries exactly the same way but can never overflow the stack, and after a
-  // generous number of attempts it settles for any solvable board instead of
-  // insisting on the crossing quota, so level generation always succeeds.
+
+function generateV2Level(seed, config){
+  if(typeof config === 'number') {
+    // Fallback if called directly with plateCount
+    config = { plateCount: config, cols: 5, rows: 12, targetSharedScrews: 0, dependencyDepth: 1, timerLimit: 30000 };
+  } else {
+    config.timerLimit = Math.max(30000, config.plateCount * 3000);
+  }
+  
   let solvableFallback=null;
-  for(let attempt=0; attempt<60; attempt++){
+  const MAX_ATTEMPTS = 150;
+  
+  for(let attempt=0; attempt<MAX_ATTEMPTS; attempt++){
     const rng=mulberry32(seed+attempt*7919);
     const specs=[]; const specCellCache=[]; let tries=0; let totalCrossings=0;
-    while(specs.length<plateCount && tries<plateCount*25){
+    
+    // Build plates from bottom to top to naturally create layering and dependencies
+    while(specs.length<config.plateCount && tries<config.plateCount*25){
       tries++;
       const dirs=['h','v','dd','du'];
       const dir=dirs[Math.floor(rng()*dirs.length)];
@@ -3564,8 +3556,10 @@ function generateV2Level(seed,plateCount){
       else if(dir==='v'){ r=Math.floor(rng()*(LATTICE_ROWS-len+1)); c=Math.floor(rng()*LATTICE_COLS); }
       else if(dir==='dd'){ r=Math.floor(rng()*(LATTICE_ROWS-len+1)); c=Math.floor(rng()*(LATTICE_COLS-len+1)); }
       else { r=len-1+Math.floor(rng()*(LATTICE_ROWS-len+1)); c=Math.floor(rng()*(LATTICE_COLS-len+1)); }
+      
       const cand={r,c,len,dir};
       const candCells=specCellsV2(cand);
+      
       let overlapsTooMuch=false;
       const crossingPartners=[];
       for(let si=0; si<specCellCache.length; si++){
@@ -3575,24 +3569,38 @@ function generateV2Level(seed,plateCount){
         if(shared>1){ overlapsTooMuch=true; break; }
         if(shared===1) crossingPartners.push(si);
       }
+      
       if(overlapsTooMuch) continue;
+      
       const forbiddenColors=new Set(crossingPartners.map(si=>specs[si].color));
       let color=PLANK_COLORS[Math.floor(rng()*PLANK_COLORS.length)];
       for(let ct=0; forbiddenColors.has(color) && ct<12; ct++) color=PLANK_COLORS[Math.floor(rng()*PLANK_COLORS.length)];
+      
       specs.push({...cand,color});
       specCellCache.push(candCells);
       totalCrossings+=crossingPartners.length;
     }
+    
     const built=buildV2LevelFromSpecs('Board V2 #'+seed+'_'+attempt, specs);
-    const solvable=isV2LevelSolvableCapacity(built);
-    if(solvable && !solvableFallback) solvableFallback=built; // safety net: first solvable board, even if crossing quota isn't hit yet
-    const minCrossings=Math.max(1,Math.floor(plateCount/2));
-    if(solvable && totalCrossings>=minCrossings) return built;
+    
+    // Simulate logical, physical, and timing feasibility
+    const estimatedTime = estimateV2SolutionTime(built);
+    const solvable = estimatedTime > 0;
+    
+    if(solvable && !solvableFallback) solvableFallback=built;
+    
+    if(solvable) {
+      // Validate against strict difficulty requirements (e.g. shared screws and timing)
+      const hasEnoughCrossings = totalCrossings >= (config.targetSharedScrews || 1);
+      
+      const realLimitMs = (25000 + built.screws.length * 2500 + Math.min(10, Math.floor((config.levelNum || 1)/12)) * 1000);
+      const isWithinTimeLimit = estimatedTime <= (realLimitMs * 0.90);
+      
+      if (hasEnoughCrossings && isWithinTimeLimit) {
+        return built;
+      }
+    }
   }
-  // ran out of attempts chasing the crossing quota - a guaranteed-solvable
-  // board beats crashing the level load, so fall back to it (or, in the
-  // extremely unlikely case none of the 60 attempts were even solvable, the
-  // last built board anyway - still better than an uncaught throw)
   return solvableFallback || buildV2LevelFromSpecs('Board V2 #'+seed+'_last', []);
 }
 
@@ -3693,7 +3701,7 @@ function generateV2LevelFreeform(seed,plateCount){
     totalCrossings+=crossingPartners.length;
   }
   const built=buildV2LevelFromFreeformPlans('Board V2F #'+seed, plans, holeWorldIndex, rng);
-  if(!isV2LevelSolvableCapacity(built)) return generateV2LevelFreeform(seed+7919, plateCount);
+  if(!(estimateV2SolutionTime(built) > 0)) return generateV2LevelFreeform(seed+7919, plateCount);
   const minCrossings=Math.max(1,Math.floor(plateCount/2));
   if(totalCrossings<minCrossings) return generateV2LevelFreeform(seed+104729, plateCount);
   return built;
@@ -3760,7 +3768,8 @@ function getUndoChargesForLevel(idx){
 }
 function getLevelTimeLimit(levelData, idx){
   const screwCount = levelData && Array.isArray(levelData.screws) ? levelData.screws.length : 0;
-  return clamp(55 + screwCount * 4 + Math.min(20, Math.floor(idx / 12) * 2), 60, 600);
+  // Significantly tighter timer: base 25s + 2.5s per screw, capped much lower
+  return clamp(25 + screwCount * 2.5 + Math.min(10, Math.floor(idx / 12)), 30, 300);
 }
 function formatClock(seconds){
   const total=Math.max(0, Math.ceil(seconds));
@@ -3862,7 +3871,10 @@ function loadLevel(idx){
     planksById={}; screwsById={}; // the old grid model's maps stay empty - nothing V2 should ever read them
     liftedScrew=null; liftedScrewV2=null;
     level.plates.forEach(p=>{ p.introScale=1; });
-    if(idx===0) findTutorialMoveV2();
+    if(idx===0 && !localStorage.getItem('tutorialShown_lvl1')) {
+      localStorage.setItem('tutorialShown_lvl1', '1');
+      findTutorialMoveV2();
+    }
     return;
   }
   planksById={}; level.planks.forEach(p=>planksById[p.id]=p);
@@ -5121,7 +5133,7 @@ canvas.addEventListener('pointerdown', (e)=>{
   if(plank) deniedFeedbackPlank(plank); // tapped something, just not a live target
 });
 /* ------------------------------------------------------------ save/progress ----- */
-const SAVE_KEY='pinplank_save_v2';
+const SAVE_KEY='pindrop_save_v2';
 const SAVE_SALT='jigar_secret_salt_999';
 
 function generateChecksum(str) {
@@ -5292,7 +5304,7 @@ function toggleSound(){
 }
 $('btn-sound').addEventListener('click', toggleSound);
 $('sw-sound').addEventListener('click', toggleSound);
-$('btn-restart').addEventListener('click', ()=>{ loadLevel(currentLevelIndex); });
+$('btn-restart').addEventListener('click', ()=> confirmQuit('Restart Level?', ()=>{ loadLevel(currentLevelIndex); }));
 $('btn-win-menu').addEventListener('click', ()=>{ $('modal-win').hidden=true; backToMenu(); });
 $('btn-win-next').addEventListener('click', ()=>{
   $('modal-win').hidden=true;
