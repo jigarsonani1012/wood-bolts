@@ -2513,8 +2513,17 @@ function setLiftSourceSealStateV2(screw,state){
     const plate=platesByIdV2[ref.plateId];
     const hole=plate ? plateHoleById(plate, ref.holeId) : null;
     if(hole){
+      const oldState = hole._sealedState;
       hole._sealedState = state;
       hole._sealedBy = state ? screw.id : null;
+      if (oldState === 'undoable' && state === 'permanent') {
+        hole._sealAnim = 0;
+        addAnimator(350, Ease.inOutQuad, t => { hole._sealAnim = t; }, () => { hole._sealAnim = 1; }, 'seal_'+plate.id+'_'+hole.id);
+      } else if (state === 'permanent') {
+        hole._sealAnim = 1;
+      } else {
+        hole._sealAnim = 0;
+      }
     }
   }
 }
@@ -2805,9 +2814,9 @@ function beginLiftV2(s){
       s.travelY=lerp(0, liveHole.y-home.y, t2) - Math.sin(t2*Math.PI)*20;
       s.animRot=baseSpin+t2*Math.PI*2*1.4;
     }, ()=>{
-      s._liftSrc=null;
-      
       commitPlacementResultV2(s, placement);
+      
+      s._liftSrc=null;
       
       s.travelX=0; s.travelY=0; s.animRot=0;
       updateHUD();
@@ -2886,20 +2895,23 @@ function drawSealedPlateHole(x,y,r,undoable){
   ctx.translate(x,y);
   ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.clip();
   const hole=ctx.createRadialGradient(0,0,r*0.08,0,0,r);
-  hole.addColorStop(0, undoable ? '#1c1410' : '#120d09');
-  hole.addColorStop(0.55, undoable ? '#2b2016' : '#17100b');
-  hole.addColorStop(1, undoable ? '#463728' : '#261b12');
+    // mostly transparent gradient to let the plate color show through
+  hole.addColorStop(0, undoable ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)');
+  hole.addColorStop(0.55, undoable ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.15)');
+  hole.addColorStop(1, undoable ? 'rgba(0,0,0,0.0)' : 'rgba(0,0,0,0.0)');
   ctx.fillStyle=hole;
   ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
-  ctx.strokeStyle=undoable ? 'rgba(255,228,170,.18)' : 'rgba(0,0,0,.35)';
-  ctx.lineWidth=Math.max(1,r*0.08);
+  // Outer subtle dimple rim
+  ctx.strokeStyle=undoable ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.15)';
+  ctx.lineWidth=Math.max(1.5,r*0.08);
   ctx.beginPath(); ctx.arc(0,0,r-ctx.lineWidth/2,0,Math.PI*2); ctx.stroke();
   ctx.fillStyle=undoable ? 'rgba(255,235,190,.08)' : 'rgba(0,0,0,.18)';
   ctx.beginPath(); ctx.arc(0,0,r*0.18,0,Math.PI*2); ctx.fill();
   if(undoable){
-    ctx.strokeStyle='rgba(255,240,200,.22)';
-    ctx.lineWidth=Math.max(1,r*0.05);
-    ctx.beginPath(); ctx.arc(0,-r*0.06,r*0.55,Math.PI*1.05,Math.PI*1.72); ctx.stroke();
+      // Inner bottom highlight for the dimple depth
+  ctx.strokeStyle = undoable ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.2)';
+  ctx.lineWidth = Math.max(1, r*0.05);
+  ctx.beginPath(); ctx.arc(0,0,r*0.8,Math.PI*0.1,Math.PI*0.9); ctx.stroke();
   }
   ctx.restore();
 }
@@ -2931,10 +2943,25 @@ function drawPlateV2(p){
   ctx.restore();
   const holeR=11;
   for(const h of p.holes){
+    const screwSealing = h._sealedBy ? screwsByIdV2[h._sealedBy] : null;
+    const isScrewInFlight = screwSealing && (screwSealing.state === 'LIFTING' || screwSealing.state === 'WAITING' || screwSealing.state === 'TRAVELING');
+    
     if(h.occupant){
       drawSocketHole(h.x,h.y,holeR);
     } else if(h._sealedState){
-      drawSealedPlateHole(h.x,h.y,holeR,h._sealedState==='undoable');
+      if(h._sealedState === 'undoable' && isScrewInFlight){
+        drawSocketHole(h.x,h.y,holeR);
+      } else {
+        if(h._sealAnim !== undefined && h._sealAnim < 1){
+          drawSocketHole(h.x,h.y,holeR, 1 - h._sealAnim);
+          ctx.save();
+          ctx.globalAlpha = h._sealAnim;
+          drawSealedPlateHole(h.x,h.y,holeR,h._sealedState==='undoable');
+          ctx.restore();
+        } else {
+          drawSealedPlateHole(h.x,h.y,holeR,h._sealedState==='undoable');
+        }
+      }
     } else {
       drawSocketHole(h.x,h.y,holeR);
     }
